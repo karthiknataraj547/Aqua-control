@@ -125,11 +125,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.0) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 15`).run();
+  // Keep only the current release (1.5.1) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 16`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.0', 'android', '1.5.0', 15, '1.5.0', 0, 'Google Sign-In, App Update Engine, Radio Check -> BLE Scan -> Auto Wi-Fi -> Server Watchdog setup wizard.', 'https://github.com/karthiknataraj547/Aqua-control/releases/latest', 'd8afbd75f506742feb34a387e775606054889bd25995aecac50728ecd740c12a', 52939699, 1)`
+     VALUES ('rel-android-1.5.1', 'android', '1.5.1', 16, '1.5.1', 0, 'Google Sign-In OAuth configured with Web Client ID and improved OAuth error messages.', 'https://github.com/karthiknataraj547/Aqua-control/releases/latest', '1e6941e896ef0d236f984bd7da4c2946755a6c884812772e2c49e2ab5f5aa8ba', 52939699, 1)`
   ).run();
 
   schemaReady = true;

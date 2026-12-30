@@ -194,7 +194,13 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       await widget.controller.initialize();
     } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      if (msg.contains('sign_in_failed') && msg.contains('10')) {
+        setState(() => _error =
+            'Google Sign-In is not configured for this build yet (OAuth code 10). Register com.aquacontrol.app + SHA-1 in Google Cloud Console and set the Web Client ID.');
+      } else {
+        setState(() => _error = msg);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -227,7 +233,13 @@ class _LoginScreenState extends State<LoginScreen> {
       await widget.controller.api.signInWithGoogleIdToken(idToken);
       await widget.controller.initialize();
     } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      if (msg.contains('sign_in_failed') && msg.contains('10')) {
+        setState(() => _error =
+            'Google Sign-In is not configured for this build yet (OAuth code 10). Register com.aquacontrol.app + SHA-1 in Google Cloud Console and set the Web Client ID.');
+      } else {
+        setState(() => _error = msg);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

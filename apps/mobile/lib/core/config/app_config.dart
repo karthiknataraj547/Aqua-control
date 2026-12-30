@@ -9,10 +9,11 @@ class AppConfig {
     'WS_URL',
     defaultValue: 'wss://aqua-control.karthiknataraj547.workers.dev/ws',
   );
-  static const String appVersion = '1.5.0';
+  static const String appVersion = '1.5.1';
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
-    defaultValue: '',
+    defaultValue:
+        '775321715462-345o8p48fnee73cvmia3maofp195eal3.apps.googleusercontent.com',
   );
 
   // Must match firmware `ble_provisioning.cpp`

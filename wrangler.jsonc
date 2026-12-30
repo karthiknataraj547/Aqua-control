@@ -15,6 +15,9 @@
       "database_id": "1c413521-465f-43c1-b1ac-96ea50c0869a"
     }
   ],
+  "vars": {
+    "GOOGLE_CLIENT_ID": "775321715462-345o8p48fnee73cvmia3maofp195eal3.apps.googleusercontent.com"
+  },
   "observability": {
     "enabled": true,
     "traces": {
