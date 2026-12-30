@@ -197,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final msg = e.toString().replaceFirst('Exception: ', '');
       if (msg.contains('sign_in_failed') && msg.contains('10')) {
         setState(() => _error =
-            'Google Sign-In is not configured for this build yet (OAuth code 10). Register com.aquacontrol.app + SHA-1 in Google Cloud Console and set the Web Client ID.');
+            'Google Sign-In OAuth code 10 (DEVELOPER_ERROR). In Google Cloud Console project 775321715462, add an Android OAuth 2.0 Client ID with package "com.aquacontrol.app" and SHA-1 47:4E:67:66:A4:A5:EB:FA:6B:3F:D8:5D:E9:57:C4:F4:50:3F:DD:FE (and add your Google email under Test users if in Testing mode).');
       } else {
         setState(() => _error = msg);
       }
@@ -236,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final msg = e.toString().replaceFirst('Exception: ', '');
       if (msg.contains('sign_in_failed') && msg.contains('10')) {
         setState(() => _error =
-            'Google Sign-In is not configured for this build yet (OAuth code 10). Register com.aquacontrol.app + SHA-1 in Google Cloud Console and set the Web Client ID.');
+            'Google Sign-In OAuth code 10 (DEVELOPER_ERROR). In Google Cloud Console project 775321715462, add an Android OAuth 2.0 Client ID with package "com.aquacontrol.app" and SHA-1 47:4E:67:66:A4:A5:EB:FA:6B:3F:D8:5D:E9:57:C4:F4:50:3F:DD:FE (and add your Google email under Test users if in Testing mode).');
       } else {
         setState(() => _error = msg);
       }

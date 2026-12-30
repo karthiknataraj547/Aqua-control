@@ -125,11 +125,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.1) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 16`).run();
+  // Keep only the current release (1.5.2) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 17`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.1', 'android', '1.5.1', 16, '1.5.1', 0, 'Google Sign-In OAuth configured with Web Client ID and improved OAuth error messages.', 'https://github.com/karthiknataraj547/Aqua-control/releases/latest', '1e6941e896ef0d236f984bd7da4c2946755a6c884812772e2c49e2ab5f5aa8ba', 52939699, 1)`
+     VALUES ('rel-android-1.5.2', 'android', '1.5.2', 17, '1.5.2', 0, 'Added full in-app APK download, SHA-256 verification, and native Android installer engine in Settings; clarified Google Sign-In OAuth code 10 diagnostics.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.2/AquaControl-v1.5.2.apk', 'fe270670808a3b04b9a212677ea872c8424d81b4c5a8d2c6407ac6c611708ebd', 53055315, 1)`
   ).run();
 
   schemaReady = true;
@@ -617,13 +617,15 @@ export default {
           return json({
             platform,
             currentVersion,
-            latestVersion: "1.5.0",
-            buildNumber: 15,
-            minSupportedVersion: "1.5.0",
-            updateAvailable: compareSemver(currentVersion, "1.5.0") < 0,
+            latestVersion: "1.5.2",
+            buildNumber: 17,
+            minSupportedVersion: "1.5.2",
+            updateAvailable: compareSemver(currentVersion, "1.5.2") < 0,
             mandatoryUpdate: false,
-            changelog: "Latest AquaControl release.",
-            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/latest",
+            changelog: "Added full in-app APK download, SHA-256 verification, and native Android installer engine in Settings.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.2/AquaControl-v1.5.2.apk",
+            sha256Checksum: "fe270670808a3b04b9a212677ea872c8424d81b4c5a8d2c6407ac6c611708ebd",
+            sizeBytes: 53055315,
           });
         }
 

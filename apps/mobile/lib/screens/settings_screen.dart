@@ -1,11 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../core/config/app_config.dart';
-import '../core/models/models.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
+import '../widgets/app_update_card.dart';
 import '../widgets/arc_stepper_gauge.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -28,22 +25,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _subjectCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final List<XFile> _attachments = [];
-  AppVersionInfo? _versionInfo;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkUpdate();
-  }
-
-  Future<void> _checkUpdate() async {
-    try {
-      final info = await widget.controller.api.checkAppVersion(
-        platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-      );
-      if (mounted) setState(() => _versionInfo = info);
-    } catch (_) {}
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Icon(Icons.person_outline, color: AquaTheme.amber),
                 ),
                 title: Text('Account Profile'),
-                subtitle: Text('Google OAuth · Mobile OTP verified', style: TextStyle(fontSize: 12)),
+                subtitle: Text('Email & Google OAuth', style: TextStyle(fontSize: 12)),
               ),
               const Divider(color: AquaTheme.border),
               Row(
@@ -260,42 +241,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 14),
 
-        // 4. App Update Engine
-        _sectionCard(
-          'APP UPDATE ENGINE',
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Installed: v${AppConfig.appVersion}  ·  Latest: v${_versionInfo?.latestVersion ?? AppConfig.appVersion}',
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              ),
-              if (_versionInfo?.updateAvailable == true) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _versionInfo!.changelog,
-                  style: const TextStyle(fontSize: 12, color: AquaTheme.textSecondary),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AquaTheme.amber,
-                    foregroundColor: AquaTheme.canvasDeep,
-                  ),
-                  onPressed: () => launchUrl(Uri.parse(_versionInfo!.storeUrl)),
-                  child: Text(_versionInfo!.mandatoryUpdate ? 'Update Required' : 'Update App'),
-                ),
-              ] else
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text(
-                    'You are running the latest supported version.',
-                    style: TextStyle(fontSize: 12, color: AquaTheme.ok),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        // 4. App Update & APK Download Engine
+        AppUpdateCard(api: widget.controller.api),
       ],
     );
   }
