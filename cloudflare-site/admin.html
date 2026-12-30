@@ -178,8 +178,8 @@
                 </button>
                 <div class="user-body">
                   ${u.devices.length === 0 ? `<div class="hint">No devices linked yet.</div>` : `
-                    <table><thead><tr><th>Device ID</th><th>Tank</th><th>Level</th><th>TDS</th><th>Pump</th><th>Health</th></tr></thead>
-                    <tbody>${u.devices.map(d => `<tr><td class="mono" style="color:var(--amber-hi)">${d.hardware_id}</td><td>${d.tank_name}</td><td class="mono">${d.water_level_pct}%</td><td class="mono" style="color:var(--water)">${d.tds_ppm} ppm</td><td>${d.pump_state}</td><td><span class="badge ${badge(d.health_status)}">${d.health_status.toUpperCase()}</span></td></tr>`).join('')}</tbody></table>`}
+                    <table><thead><tr><th>Device ID</th><th>Tank</th><th>Status</th><th>Level</th><th>TDS</th><th>Pump</th><th>Health</th></tr></thead>
+                    <tbody>${u.devices.map(d => `<tr><td class="mono" style="color:var(--amber-hi)">${d.hardware_id}</td><td>${d.tank_name}</td><td><span class="badge ${d.online ? 'ok':'danger'}">${d.online ? 'ONLINE' : 'OFFLINE'}</span></td><td class="mono">${d.water_level_pct}%</td><td class="mono" style="color:var(--water)">${d.tds_ppm} ppm</td><td>${d.pump_state}</td><td><span class="badge ${badge(d.health_status)}">${d.health_status.toUpperCase()}</span></td></tr>`).join('')}</tbody></table>`}
                 </div>
               </div>`).join('')}`;
       } else if (id === 'devices' || id === 'provisioning') {
@@ -198,9 +198,9 @@
             </form>
           </div>
           <div class="card">
-            <table><thead><tr><th>Device ID</th><th>Owner</th><th>Tank</th><th>Main/Sub</th><th>Level</th><th>TDS</th><th>Health</th></tr></thead>
-            <tbody>${devs.length === 0 ? `<tr><td colspan="7" class="hint">No devices registered yet.</td></tr>` :
-              devs.map(d => `<tr><td class="mono" style="color:var(--amber-hi)">${d.hardware_id}</td><td>${d.customer_name || 'Unassigned'}</td><td>${d.tank_name}</td><td><span class="badge ${d.main_online ? 'ok':'danger'}">M</span> <span class="badge ${d.sub_online ? 'ok':'warn'}">S</span></td><td class="mono">${d.water_level_pct}%</td><td class="mono" style="color:var(--water)">${d.tds_ppm} ppm</td><td><span class="badge ${badge(d.health_status)}">${d.health_status.toUpperCase()}</span></td></tr>`).join('')}</tbody></table>
+            <table><thead><tr><th>Device ID</th><th>Owner</th><th>Tank</th><th>Hardware Status</th><th>Main/Sub</th><th>Level</th><th>TDS</th><th>Last Seen</th></tr></thead>
+            <tbody>${devs.length === 0 ? `<tr><td colspan="8" class="hint">No devices registered yet.</td></tr>` :
+              devs.map(d => `<tr><td class="mono" style="color:var(--amber-hi)">${d.hardware_id}</td><td>${d.customer_name || 'Unassigned'}</td><td>${d.tank_name}</td><td><span class="badge ${d.online ? 'ok':'danger'}">${d.online ? '● ONLINE' : '● OFFLINE'}</span></td><td><span class="badge ${d.main_online ? 'ok':'danger'}">M</span> <span class="badge ${d.sub_online ? 'ok':'warn'}">S</span></td><td class="mono">${d.water_level_pct}%</td><td class="mono" style="color:var(--water)">${d.tds_ppm} ppm</td><td class="mono hint">${d.seconds_since_seen < 999999 ? d.seconds_since_seen + 's ago' : 'Never'}</td></tr>`).join('')}</tbody></table>
           </div>`;
       } else if (id === 'telemetry') {
         const d = await api('/api/admin/telemetry');

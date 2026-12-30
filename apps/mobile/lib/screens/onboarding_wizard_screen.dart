@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
@@ -6,13 +7,16 @@ import '../core/services/ble_provisioning_service.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
 
-/// Proper AquaControl Device Setup Wizard:
-/// 1. Verify Wi-Fi Connection (MANDATORY — only proceeds when Wi-Fi is verified; ONLY asks for password!)
-/// 2. Optional Bluetooth (BLE) Pairing — can be skipped to pair manually / later
-/// 3. Controller Identity & PoP Code
-/// 4. Device Provisioning & Connection Check
-/// 5. Tank Geometry Calibration (Cylindrical / Rectangular / Custom)
-/// 6. Setup Complete
+/// AquaControl Setup Wizard (exact requested sequence):
+/// 0. Radio Check — Verify Bluetooth & Wi-Fi enabled. If both enabled (even if Wi-Fi is not connected yet),
+///    proceed directly to Stage 1 (Bluetooth Scanning).
+/// 1. Stage 1: Bluetooth Scanning — Scan nearby AQC-* controllers, select one & proceed.
+/// 2. Wi-Fi Credentials — Auto-fetch connected Wi-Fi SSID, display name, allow "Change network",
+///    require manual Wi-Fi password entry.
+/// 3. Push & Server Watchdog Verification — Push credentials to Main Node via BLE and poll backend
+///    watchdog (/api/devices/:id/status) to verify MQTT/cloud connectivity and ONLINE/OFFLINE status.
+/// 4. Tank Geometry Calibration.
+/// 5. Setup Complete (with live ONLINE / OFFLINE hardware status badge).
 class OnboardingWizardScreen extends StatefulWidget {
   final AquaController controller;
 
@@ -28,21 +32,41 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
 
   int _step = 0;
   bool _busy = false;
-  bool _wifiVerified = false;
-  bool _checkingWifi = false;
-  String? _detectedSsid;
-  bool _skipBluetooth = false;
-  String _statusMsg = '';
   String? _errorMsg;
 
+  // Step 0: Radio states
+  bool _checkingRadios = false;
+  bool _btEnabled = false;
+  bool _wifiConnected = false;
+  bool _wifiPluginAvailable = true;
+  String? _detectedSsid;
+
+  // Step 1: BLE scan & selection
+  bool _scanning = false;
   List<ScanResult> _discovered = [];
   ScanResult? _selectedBle;
+  String _scanMsg = '';
+
+  // Step 2: Wi-Fi credentials
+  bool _manualSsidEdit = false;
+  bool _showPassword = false;
+  final _ssidCtrl = TextEditingController();
+  final _wifiPassCtrl = TextEditingController();
+  final _popCtrl = TextEditingController();
+
+  // Step 3: Push & Watchdog verification
+  bool _credsPushed = false;
+  bool _watchdogRunning = false;
+  bool _watchdogTimedOut = false;
+  bool _deviceOnline = false;
+  int _watchdogAttempt = 0;
+  int _lastSeenSec = 999999;
+  String _watchdogMsg = '';
   String? _provisionedDeviceId;
   String? _propertyId;
+  String _hardwareId = '';
 
-  final _wifiPassCtrl = TextEditingController();
-  final _hardwareIdCtrl = TextEditingController(text: 'AQC-MAIN-0001');
-  final _popCtrl = TextEditingController();
+  // Step 4: Tank calibration
   final _tankNameCtrl = TextEditingController(text: 'Overhead Tank');
   String _tankShape = 'cylindrical';
   final _capacityCtrl = TextEditingController(text: '2000');
@@ -55,24 +79,24 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
   final _fullCtrl = TextEditingController(text: '15');
 
   static const _stepTitles = [
-    'Connect Wi-Fi',
-    'Pair Controller',
-    'Controller Details',
-    'Verify Setup',
-    'Tank Calibration',
-    'Ready',
+    'Radio Check',
+    'Scan Devices',
+    'Wi-Fi Credentials',
+    'Verify Connection',
+    'Tank Setup',
+    'Complete',
   ];
 
   @override
   void initState() {
     super.initState();
-    _verifyWifiConnection();
+    _checkRadios();
   }
 
   @override
   void dispose() {
+    _ssidCtrl.dispose();
     _wifiPassCtrl.dispose();
-    _hardwareIdCtrl.dispose();
     _popCtrl.dispose();
     _tankNameCtrl.dispose();
     _capacityCtrl.dispose();
@@ -86,47 +110,200 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
     super.dispose();
   }
 
-  Future<void> _verifyWifiConnection() async {
+  Future<void> _checkRadios() async {
     setState(() {
-      _checkingWifi = true;
+      _checkingRadios = true;
       _errorMsg = null;
     });
+
+    bool btOn = false;
+    bool wifiConn = false;
+    String? ssid;
+
+    try {
+      final state = await FlutterBluePlus.adapterState.first
+          .timeout(const Duration(seconds: 3));
+      btOn = state == BluetoothAdapterState.on;
+    } catch (_) {
+      btOn = false;
+    }
+
     try {
       final results = await Connectivity().checkConnectivity();
-      final onWifi = results.contains(ConnectivityResult.wifi);
-      String? ssid;
-      if (onWifi) {
+      wifiConn = results.contains(ConnectivityResult.wifi);
+      if (wifiConn) {
         ssid = await _networkInfo.getWifiName();
         if (ssid != null) {
           ssid = ssid.replaceAll('"', '').trim();
           if (ssid.isEmpty || ssid == '<unknown ssid>') ssid = null;
         }
       }
+      _wifiPluginAvailable = true;
+    } catch (_) {
+      _wifiPluginAvailable = false;
+      wifiConn = false;
+    }
+
+    if (mounted) {
+      setState(() {
+        _btEnabled = btOn;
+        _wifiConnected = wifiConn;
+        _detectedSsid = ssid;
+        if (ssid != null && !_manualSsidEdit) {
+          _ssidCtrl.text = ssid;
+        }
+        _checkingRadios = false;
+      });
+    }
+  }
+
+  Future<void> _tryTurnOnBluetooth() async {
+    try {
+      await FlutterBluePlus.turnOn();
+    } catch (_) {}
+    await Future.delayed(const Duration(seconds: 1));
+    await _checkRadios();
+  }
+
+  Future<void> _scanBle() async {
+    setState(() {
+      _scanning = true;
+      _errorMsg = null;
+      _scanMsg = 'Scanning for nearby AquaControl ESP32 devices…';
+    });
+    try {
+      final found = await _ble.scanForControllers(timeout: const Duration(seconds: 6));
       if (mounted) {
         setState(() {
-          _wifiVerified = onWifi;
-          _detectedSsid = ssid;
+          _discovered = found;
+          _scanMsg = found.isEmpty
+              ? 'No controllers found. Ensure Main Node is in BLE provisioning mode and tap Rescan.'
+              : 'Found ${found.length} controller(s). Select one to proceed.';
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _wifiVerified = false;
-          _detectedSsid = null;
-          _errorMsg = 'Could not verify Wi-Fi status: $e';
+          _scanMsg = 'Bluetooth scan error: $e';
         });
       }
     } finally {
-      if (mounted) setState(() => _checkingWifi = false);
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  Future<void> _pushAndVerifyWatchdog() async {
+    setState(() {
+      _busy = true;
+      _errorMsg = null;
+      _credsPushed = false;
+      _watchdogRunning = false;
+      _watchdogTimedOut = false;
+      _deviceOnline = false;
+      _watchdogAttempt = 0;
+      _watchdogMsg = 'Claiming device identity on backend…';
+    });
+
+    try {
+      _propertyId = await widget.controller.api.ensureDefaultProperty('Primary Property');
+      final hwId = _selectedBle!.device.platformName;
+      _hardwareId = hwId;
+
+      final prov = await widget.controller.api.provisionDevice(
+        hardwareId: hwId,
+        macAddress: _selectedBle!.device.remoteId.str,
+        popCode: _popCtrl.text.trim(),
+        propertyId: _propertyId!,
+        name: hwId,
+      );
+      _provisionedDeviceId = prov['deviceId'].toString();
+      final mqtt = prov['mqtt'] as Map<String, dynamic>;
+
+      setState(() {
+        _watchdogMsg = 'Pushing encrypted Wi-Fi & MQTT credentials to Main Node via BLE…';
+      });
+
+      final bleStatus = await _ble.sendProvisioningPayload(
+        device: _selectedBle!.device,
+        popCode: _popCtrl.text.trim(),
+        ssid: _ssidCtrl.text.trim(),
+        wifiPassword: _wifiPassCtrl.text,
+        mqttHost: mqtt['host'].toString(),
+        mqttUser: mqtt['username'].toString(),
+        mqttPassword: mqtt['password'].toString(),
+        hmacKey: prov['hmacKey'].toString(),
+      );
+
+      if (bleStatus.startsWith('ERR_')) {
+        throw Exception('Main Node rejected credentials: $bleStatus');
+      }
+
+      setState(() {
+        _credsPushed = true;
+        _watchdogRunning = true;
+        _watchdogMsg = 'Waiting for Main Node MQTT heartbeat (Server Watchdog active)…';
+      });
+
+      // Poll Server Watchdog every 2s (up to 44s)
+      const maxAttempts = 22;
+      for (int i = 1; i <= maxAttempts; i++) {
+        if (!mounted) return;
+        setState(() => _watchdogAttempt = i);
+        try {
+          final status = await widget.controller.api.checkDeviceStatus(_provisionedDeviceId ?? hwId);
+          final online = status['online'] == true;
+          final secAgo = (status['seconds_since_seen'] as num?)?.toInt() ?? 999999;
+          if (online) {
+            setState(() {
+              _deviceOnline = true;
+              _lastSeenSec = secAgo;
+              _watchdogRunning = false;
+              _watchdogMsg = 'Backend Watchdog confirmed hardware ONLINE (${secAgo}s ago)!';
+            });
+            return;
+          }
+          setState(() {
+            _lastSeenSec = secAgo;
+            _watchdogMsg =
+                'Device OFFLINE — waiting for MQTT connection (attempt $i/$maxAttempts)…';
+          });
+        } catch (_) {}
+        await Future.delayed(const Duration(seconds: 2));
+      }
+
+      if (mounted) {
+        setState(() {
+          _watchdogRunning = false;
+          _watchdogTimedOut = true;
+          _deviceOnline = false;
+          _watchdogMsg =
+              'Device did not report ONLINE within watchdog timeout. Check Wi-Fi password and retry.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _watchdogRunning = false;
+          _watchdogTimedOut = true;
+          _errorMsg = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final canContinue = switch (_step) {
-      0 => _wifiVerified && _wifiPassCtrl.text.isNotEmpty && !_checkingWifi,
-      1 => _skipBluetooth || _selectedBle != null,
-      2 => _hardwareIdCtrl.text.trim().isNotEmpty,
+      // Stage 0 -> 1 proceeds once Bluetooth is enabled (even if Wi-Fi is not yet connected!)
+      0 => _btEnabled && !_checkingRadios,
+      // Stage 1 -> 2 requires selecting a BLE device
+      1 => _selectedBle != null && !_scanning,
+      // Stage 2 -> 3 requires non-empty SSID AND manually entered password
+      2 => _ssidCtrl.text.trim().isNotEmpty && _wifiPassCtrl.text.isNotEmpty,
+      // Stage 3 -> 4 proceeds once credentials pushed (encourages ONLINE; allows retry or continuing)
+      3 => !_busy && !_watchdogRunning && _credsPushed && _deviceOnline,
       _ => !_busy,
     };
 
@@ -137,16 +314,14 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
-              // Step indicator dots
               Row(
                 children: List.generate(6, (i) {
-                  final done = i <= _step;
                   return Expanded(
                     child: Container(
                       height: 4,
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
-                        color: done ? AquaTheme.amber : Colors.white12,
+                        color: i <= _step ? AquaTheme.amber : Colors.white12,
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
@@ -177,16 +352,29 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
                       child: const Text('Back'),
                     ),
                   const Spacer(),
+                  if (_step == 3 && _watchdogTimedOut) ...[
+                    TextButton(
+                      onPressed: _pushAndVerifyWatchdog,
+                      child: const Text('Retry Watchdog', style: TextStyle(color: AquaTheme.amberBright)),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AquaTheme.amber,
                       foregroundColor: AquaTheme.canvasDeep,
-                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 13),
+                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13),
                       shape: const StadiumBorder(),
                     ),
                     onPressed: (_busy || !canContinue) ? null : _onContinue,
                     child: Text(
-                      _step == 5 ? 'Go to Dashboard' : 'Continue',
+                      _step == 5
+                          ? 'Go to Dashboard'
+                          : _step == 2
+                              ? 'Push Credentials'
+                              : _step == 0
+                                  ? 'Start BLE Scan'
+                                  : 'Continue',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -201,248 +389,258 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
 
   Widget _buildBody() {
     switch (_step) {
-      // STEP 1: Mandatory Wi-Fi verification — ONLY asks for Wi-Fi password
       case 0:
         return ListView(
           children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AquaTheme.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: _wifiVerified
-                      ? AquaTheme.ok.withValues(alpha: 0.5)
-                      : AquaTheme.danger.withValues(alpha: 0.5),
-                ),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: (_wifiVerified ? AquaTheme.ok : AquaTheme.danger)
-                        .withValues(alpha: 0.14),
-                    child: Icon(
-                      _wifiVerified ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-                      color: _wifiVerified ? AquaTheme.ok : AquaTheme.danger,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _checkingWifi
-                              ? 'Checking Wi-Fi connection…'
-                              : _wifiVerified
-                                  ? 'Wi-Fi Verified'
-                                  : 'Connect to Wi-Fi Required',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: _wifiVerified ? AquaTheme.ok : AquaTheme.danger,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _wifiVerified
-                              ? (_detectedSsid != null
-                                  ? 'Connected to: $_detectedSsid'
-                                  : 'Active Wi-Fi connection detected')
-                              : 'Turn on Wi-Fi and connect to your home 2.4 GHz network, then tap Re-check.',
-                          style: const TextStyle(fontSize: 12, color: AquaTheme.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Re-check Wi-Fi',
-                    onPressed: _checkingWifi ? null : _verifyWifiConnection,
-                    icon: _checkingWifi
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AquaTheme.amber),
-                          )
-                        : const Icon(Icons.refresh_rounded, color: AquaTheme.amber),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
             const Text(
-              'Enter Wi-Fi Password',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              'Check Bluetooth & Wi-Fi',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             const Text(
-              'Only your Wi-Fi password is required. We automatically use your verified connected Wi-Fi network.',
-              style: TextStyle(fontSize: 12, color: AquaTheme.textSecondary),
+              'Verify Bluetooth and Wi-Fi are enabled. If Wi-Fi is not connected yet, you can still proceed to Stage 1 Bluetooth scanning and enter your Wi-Fi network next.',
+              style: TextStyle(fontSize: 12, color: AquaTheme.textSecondary, height: 1.4),
+            ),
+            const SizedBox(height: 18),
+            _radioCard(
+              icon: _btEnabled ? Icons.bluetooth_connected_rounded : Icons.bluetooth_disabled_rounded,
+              title: 'Bluetooth',
+              ok: _btEnabled,
+              subtitle: _btEnabled ? 'Enabled & ready to scan' : 'Disabled — turn on Bluetooth to scan controllers',
+              actionLabel: _btEnabled ? 'Re-check' : 'Enable',
+              onAction: _btEnabled ? _checkRadios : _tryTurnOnBluetooth,
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _wifiPassCtrl,
-              enabled: _wifiVerified,
-              obscureText: true,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Wi-Fi Password',
-                prefixIcon: Icon(Icons.lock_outline_rounded),
+            _radioCard(
+              icon: _wifiConnected ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+              title: 'Wi-Fi',
+              ok: _wifiConnected,
+              warningOnly: _wifiPluginAvailable,
+              subtitle: _wifiConnected
+                  ? (_detectedSsid != null ? 'Connected to $_detectedSsid' : 'Connected to Wi-Fi network')
+                  : 'Enabled but not connected — you can scan BLE first & select Wi-Fi in Step 3',
+              actionLabel: 'Re-check',
+              onAction: _checkRadios,
+            ),
+            if (_checkingRadios)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(child: CircularProgressIndicator(color: AquaTheme.amber)),
+              ),
+          ],
+        );
+
+      case 1:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Stage 1 · Nearby Controllers',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                TextButton.icon(
+                  onPressed: _scanning ? null : _scanBle,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(_scanning ? 'Scanning…' : 'Rescan'),
+                ),
+              ],
+            ),
+            Text(_scanMsg, style: const TextStyle(fontSize: 12, color: AquaTheme.textSecondary)),
+            const SizedBox(height: 12),
+            if (_scanning)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Center(child: CircularProgressIndicator(color: AquaTheme.amber)),
+              ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: _discovered.length,
+                itemBuilder: (_, i) {
+                  final item = _discovered[i];
+                  final selected = _selectedBle?.device.remoteId == item.device.remoteId;
+                  return Card(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: selected ? AquaTheme.amber : AquaTheme.border),
+                    ),
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.memory_rounded,
+                        color: selected ? AquaTheme.amberBright : AquaTheme.textSecondary,
+                      ),
+                      title: Text(item.device.platformName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        '${item.device.remoteId.str} · RSSI ${item.rssi} dBm',
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                      ),
+                      trailing: selected ? const Icon(Icons.check_circle, color: AquaTheme.ok) : null,
+                      onTap: () => setState(() => _selectedBle = item),
+                    ),
+                  );
+                },
               ),
             ),
           ],
         );
 
-      // STEP 2: Optional Bluetooth Pairing
-      case 1:
+      case 2:
         return ListView(
           children: [
+            const Text('Wi-Fi Credentials', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            const Text(
+              'Auto-fetched from your phone’s connected Wi-Fi. Tap "Change network" if you want to connect the Main Node to a different 2.4 GHz network, then enter the password manually.',
+              style: TextStyle(fontSize: 12, color: AquaTheme.textSecondary),
+            ),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AquaTheme.surface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AquaTheme.border),
+                border: Border.all(color: AquaTheme.borderAmber),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  const Text(
-                    'Bluetooth Pairing (Optional)',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Bluetooth is not mandatory. You can scan for a nearby ESP32 controller now, or skip Bluetooth and finish setup with your device ID.',
-                    style: TextStyle(fontSize: 12, color: AquaTheme.textSecondary),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AquaTheme.amber,
-                            foregroundColor: AquaTheme.canvasDeep,
-                          ),
-                          icon: const Icon(Icons.bluetooth_searching_rounded, size: 18),
-                          label: const Text('Scan Bluetooth'),
-                          onPressed: _busy ? null : _scanBle,
+                  const Icon(Icons.wifi_rounded, color: AquaTheme.amber),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('TARGET WI-FI NETWORK',
+                            style: TextStyle(fontSize: 10, letterSpacing: 1.5, color: AquaTheme.textMuted)),
+                        const SizedBox(height: 2),
+                        Text(
+                          _ssidCtrl.text.trim().isNotEmpty
+                              ? _ssidCtrl.text.trim()
+                              : 'Not detected — tap Change network',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: _skipBluetooth ? AquaTheme.amber : AquaTheme.border,
-                            ),
-                            foregroundColor:
-                                _skipBluetooth ? AquaTheme.amberBright : AquaTheme.textPrimary,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _skipBluetooth = true;
-                              _selectedBle = null;
-                            });
-                          },
-                          child: Text(_skipBluetooth ? 'Bluetooth Skipped ✓' : 'Skip Bluetooth'),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _manualSsidEdit = !_manualSsidEdit),
+                    child: Text(_manualSsidEdit ? 'Done' : 'Change network'),
                   ),
                 ],
               ),
             ),
+            if (_manualSsidEdit || _ssidCtrl.text.trim().isEmpty) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ssidCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Wi-Fi Network Name (SSID)',
+                  prefixIcon: Icon(Icons.router_outlined),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
-            if (_busy)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: CircularProgressIndicator(color: AquaTheme.amber),
-                ),
-              ),
-            if (_statusMsg.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text(_statusMsg, style: const TextStyle(fontSize: 12, color: AquaTheme.textSecondary)),
-              ),
-            ..._discovered.map((item) {
-              final active = _selectedBle?.device.remoteId == item.device.remoteId;
-              return Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: active ? AquaTheme.amber : AquaTheme.border),
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.memory_rounded, color: AquaTheme.amber),
-                  title: Text(item.device.platformName),
-                  subtitle: Text('RSSI ${item.rssi} dBm · ${item.device.remoteId.str}'),
-                  trailing: active ? const Icon(Icons.check_circle, color: AquaTheme.ok) : null,
-                  onTap: () {
-                    setState(() {
-                      _selectedBle = item;
-                      _skipBluetooth = false;
-                      _hardwareIdCtrl.text = item.device.platformName;
-                    });
-                  },
-                ),
-              );
-            }),
-          ],
-        );
-
-      // STEP 3: Controller ID & PoP
-      case 2:
-        return ListView(
-          children: [
-            const Text(
-              'Controller Identity',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _skipBluetooth
-                  ? 'Enter the Hardware ID printed on your AquaControl box (PoP is optional when Bluetooth is skipped).'
-                  : 'Confirm the device ID and enter the Proof-of-Possession (PoP) code.',
-              style: const TextStyle(fontSize: 12, color: AquaTheme.textSecondary),
-            ),
-            const SizedBox(height: 16),
             TextField(
-              controller: _hardwareIdCtrl,
+              controller: _wifiPassCtrl,
+              obscureText: !_showPassword,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Hardware ID (e.g. AQC-MAIN-0001)'),
+              decoration: InputDecoration(
+                labelText: 'Wi-Fi Password (enter manually)',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                  onPressed: () => setState(() => _showPassword = !_showPassword),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _popCtrl,
-              decoration: InputDecoration(
-                labelText: _skipBluetooth
-                    ? 'PoP Code (optional)'
-                    : 'Proof-of-Possession (PoP) Code',
+              decoration: const InputDecoration(
+                labelText: 'Device PoP Code (printed on controller, optional)',
+                prefixIcon: Icon(Icons.verified_user_outlined),
               ),
             ),
           ],
         );
 
-      // STEP 4: Provisioning / Watchdog
       case 3:
         return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(color: AquaTheme.amber),
-              const SizedBox(height: 16),
-              Text(
-                _statusMsg.isNotEmpty ? _statusMsg : 'Configuring controller & cloud link…',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AquaTheme.textSecondary),
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: (_deviceOnline
+                          ? AquaTheme.ok
+                          : _watchdogTimedOut
+                              ? AquaTheme.danger
+                              : AquaTheme.amber)
+                      .withValues(alpha: 0.14),
+                  border: Border.all(
+                    color: _deviceOnline
+                        ? AquaTheme.ok
+                        : _watchdogTimedOut
+                            ? AquaTheme.danger
+                            : AquaTheme.amber,
+                  ),
+                ),
+                child: _watchdogRunning || (_busy && !_watchdogTimedOut)
+                    ? const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(color: AquaTheme.amber),
+                      )
+                    : Icon(
+                        _deviceOnline ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                        color: _deviceOnline ? AquaTheme.ok : AquaTheme.danger,
+                        size: 38,
+                      ),
               ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  color: (_deviceOnline ? AquaTheme.ok : AquaTheme.danger).withValues(alpha: 0.16),
+                  border: Border.all(color: _deviceOnline ? AquaTheme.ok : AquaTheme.danger),
+                ),
+                child: Text(
+                  _deviceOnline ? '● HARDWARE ONLINE' : '● HARDWARE OFFLINE',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    color: _deviceOnline ? AquaTheme.ok : AquaTheme.danger,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _watchdogMsg,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AquaTheme.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 18),
+              _checkRow('BLE credentials pushed to Main Node', _credsPushed),
+              _checkRow(
+                'Server Watchdog heartbeat received (${_lastSeenSec < 999999 ? '${_lastSeenSec}s ago' : 'waiting'})',
+                _deviceOnline,
+              ),
+              if (_watchdogRunning)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    'Watchdog check $_watchdogAttempt / 22',
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AquaTheme.textMuted),
+                  ),
+                ),
             ],
           ),
         );
 
-      // STEP 5: Tank Geometry Calibration
       case 4:
         return ListView(
           children: [
@@ -479,7 +677,6 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
           ],
         );
 
-      // STEP 6: Complete
       default:
         return Center(
           child: Column(
@@ -487,12 +684,10 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
             children: [
               const Icon(Icons.check_circle_rounded, color: AquaTheme.ok, size: 74),
               const SizedBox(height: 16),
-              const Text('Tank Setup Complete!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              const Text('Setup Verified & Complete!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text(
-                _skipBluetooth
-                    ? 'Saved ${_tankNameCtrl.text} (${_hardwareIdCtrl.text}). You can pair Bluetooth later when near the controller.'
-                    : 'Controller provisioned and linked to ${_tankNameCtrl.text}.',
+                '$_hardwareId is ${_deviceOnline ? "ONLINE" : "OFFLINE"} and linked to ${_tankNameCtrl.text}.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AquaTheme.textSecondary),
               ),
@@ -502,89 +697,81 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
     }
   }
 
-  Future<void> _scanBle() async {
-    setState(() {
-      _busy = true;
-      _errorMsg = null;
-      _statusMsg = 'Scanning for nearby AquaControl BLE controllers…';
-    });
-    try {
-      final list = await _ble.scanForControllers(timeout: const Duration(seconds: 5));
-      setState(() {
-        _discovered = list;
-        _statusMsg = list.isEmpty
-            ? 'No controllers found nearby. You can tap "Skip Bluetooth" to continue.'
-            : 'Found ${list.length} controller(s). Select one to continue.';
-      });
-    } catch (e) {
-      setState(() {
-        _statusMsg = 'Bluetooth unavailable — you can tap "Skip Bluetooth" to proceed.';
-      });
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Widget _radioCard({
+    required IconData icon,
+    required String title,
+    required bool ok,
+    bool warningOnly = false,
+    required String subtitle,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
+    final c = ok ? AquaTheme.ok : (warningOnly ? AquaTheme.amber : AquaTheme.danger);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AquaTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(backgroundColor: c.withValues(alpha: 0.14), child: Icon(icon, color: c)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$title · ${ok ? 'ENABLED' : warningOnly ? 'NOT CONNECTED' : 'DISABLED'}',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(fontSize: 11, color: AquaTheme.textSecondary)),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onAction, child: Text(actionLabel)),
+        ],
+      ),
+    );
+  }
+
+  Widget _checkRow(String label, bool done) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            size: 16,
+            color: done ? AquaTheme.ok : AquaTheme.textMuted,
+          ),
+          const SizedBox(width: 8),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
   }
 
   Future<void> _onContinue() async {
     setState(() => _errorMsg = null);
 
     if (_step == 0) {
-      if (!_wifiVerified) {
-        setState(() => _errorMsg = 'Please connect to Wi-Fi and verify before proceeding.');
-        return;
-      }
-      if (_wifiPassCtrl.text.isEmpty) {
-        setState(() => _errorMsg = 'Please enter your Wi-Fi password.');
-        return;
-      }
       setState(() => _step = 1);
+      _scanBle();
+      return;
+    }
+
+    if (_step == 1) {
+      // Auto-refresh phone's connected Wi-Fi SSID when entering Wi-Fi Credentials step
+      await _checkRadios();
+      setState(() => _step = 2);
       return;
     }
 
     if (_step == 2) {
-      setState(() {
-        _step = 3;
-        _busy = true;
-        _statusMsg = _skipBluetooth
-            ? 'Saving controller identity without Bluetooth…'
-            : 'Transferring encrypted Wi-Fi credentials via Bluetooth…';
-      });
-      try {
-        _propertyId = await widget.controller.api.ensureDefaultProperty('Primary Property');
-        if (!_skipBluetooth && _selectedBle != null) {
-          final prov = await widget.controller.api.provisionDevice(
-            hardwareId: _hardwareIdCtrl.text.trim(),
-            macAddress: _selectedBle!.device.remoteId.str,
-            popCode: _popCtrl.text.trim(),
-            propertyId: _propertyId!,
-            name: _hardwareIdCtrl.text.trim(),
-          );
-          _provisionedDeviceId = prov['deviceId'].toString();
-          final mqtt = prov['mqtt'] as Map<String, dynamic>;
-          await _ble.sendProvisioningPayload(
-            device: _selectedBle!.device,
-            popCode: _popCtrl.text.trim(),
-            ssid: _detectedSsid ?? 'Verified-WiFi',
-            wifiPassword: _wifiPassCtrl.text,
-            mqttHost: mqtt['host'].toString(),
-            mqttUser: mqtt['username'].toString(),
-            mqttPassword: mqtt['password'].toString(),
-            hmacKey: prov['hmacKey'].toString(),
-          );
-        } else {
-          await Future.delayed(const Duration(milliseconds: 600));
-        }
-        setState(() {
-          _busy = false;
-          _step = 4;
-        });
-      } catch (e) {
-        setState(() {
-          _busy = false;
-          _errorMsg = e.toString().replaceFirst('Exception: ', '');
-          _step = 2;
-        });
-      }
+      setState(() => _step = 3);
+      _pushAndVerifyWatchdog();
       return;
     }
 
@@ -600,7 +787,7 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
         final propId = _propertyId ?? await widget.controller.api.ensureDefaultProperty('Primary Property');
         await widget.controller.api.createTank({
           'propertyId': propId,
-          'hardwareId': _hardwareIdCtrl.text.trim(),
+          'hardwareId': _hardwareId,
           if (_provisionedDeviceId != null) 'deviceId': _provisionedDeviceId,
           'name': _tankNameCtrl.text.trim(),
           'shape': _tankShape,

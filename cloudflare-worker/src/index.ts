@@ -32,7 +32,48 @@ export interface Env {
 
 const SESSION_COOKIE = "aqc_admin_session";
 const SESSION_TTL_SEC = 7 * 24 * 60 * 60;
+const DEVICE_ONLINE_TIMEOUT_SEC = 60; // Server watchdog offline threshold
 let schemaReady = false;
+
+function computeWatchdogStatus(row: Record<string, unknown>) {
+  const rawLastSeen = String(row.last_seen_at ?? "");
+  const parsedMs = rawLastSeen ? Date.parse(rawLastSeen.replace(" ", "T") + (rawLastSeen.endsWith("Z") ? "" : "Z")) : NaN;
+  const secondsSinceSeen = Number.isFinite(parsedMs)
+    ? Math.max(0, Math.floor((Date.now() - parsedMs) / 1000))
+    : 999999;
+  const online = secondsSinceSeen <= DEVICE_ONLINE_TIMEOUT_SEC && row.mqtt_connected === 1;
+  const subOnline = online && row.sub_online === 1;
+  const healthStatus = !online
+    ? "offline"
+    : row.estop_latched === 1
+    ? "critical"
+    : !subOnline
+    ? "warning"
+    : String(row.health_status ?? "normal");
+  return {
+    ...row,
+    online,
+    main_online: online ? 1 : 0,
+    sub_online: subOnline ? 1 : 0,
+    mqtt_connected: online ? 1 : 0,
+    health_status: healthStatus,
+    seconds_since_seen: secondsSinceSeen,
+    watchdog_timeout_sec: DEVICE_ONLINE_TIMEOUT_SEC,
+  };
+}
+
+async function runWatchdogSweep(db: D1Database): Promise<void> {
+  // Automatically flip stale devices to offline inside D1
+  await db
+    .prepare(
+      `UPDATE devices
+       SET main_online = 0, mqtt_connected = 0, health_status = 'offline'
+       WHERE main_online = 1
+         AND (strftime('%s', 'now') - strftime('%s', last_seen_at)) > ?`
+    )
+    .bind(DEVICE_ONLINE_TIMEOUT_SEC)
+    .run();
+}
 
 async function ensureSchema(db: D1Database): Promise<void> {
   if (schemaReady) return;
@@ -286,8 +327,118 @@ export default {
           `SELECT * FROM devices WHERE customer_id = ? ORDER BY created_at DESC`
         )
           .bind(sess.customer_id)
-          .all();
-        return json({ devices: rows.results });
+          .all<Record<string, unknown>>();
+        return json({ devices: rows.results.map(computeWatchdogStatus) });
+      }
+
+      // Customer device provisioning (registers claimed device as OFFLINE until real heartbeat arrives)
+      if (pathname === "/api/devices/provision" && method === "POST") {
+        const authHdr = req.headers.get("authorization") ?? "";
+        const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+        if (!bearer) return json({ error: "Unauthorized" }, 401);
+        const th = await sha256Hex(bearer);
+        const sess = await env.DB.prepare(
+          `SELECT customer_id, expires_at FROM customer_sessions WHERE token_hash = ?`
+        )
+          .bind(th)
+          .first<{ customer_id: string; expires_at: number }>();
+        if (!sess || sess.expires_at < Math.floor(Date.now() / 1000)) {
+          return json({ error: "Unauthorized" }, 401);
+        }
+        const b = (await req.json().catch(() => ({}))) as {
+          hardwareId?: string;
+          macAddress?: string;
+          popCode?: string;
+          name?: string;
+        };
+        const hwId = String(b.hardwareId ?? "").trim();
+        if (!hwId) return json({ error: "hardwareId is required" }, 400);
+
+        const existing = await env.DB.prepare("SELECT id FROM devices WHERE hardware_id = ?")
+          .bind(hwId)
+          .first<{ id: string }>();
+
+        let deviceId = existing?.id;
+        if (deviceId) {
+          await env.DB.prepare(
+            `UPDATE devices SET customer_id = ?, name = COALESCE(?, name), mac_address = COALESCE(?, mac_address),
+               main_online = 0, sub_online = 0, mqtt_connected = 0, health_status = 'offline'
+             WHERE id = ?`
+          )
+            .bind(sess.customer_id, b.name || null, b.macAddress || null, deviceId)
+            .run();
+        } else {
+          deviceId = crypto.randomUUID();
+          await env.DB.prepare(
+            `INSERT INTO devices (id, hardware_id, customer_id, name, mac_address, main_online, sub_online, mqtt_connected, health_status, last_seen_at)
+             VALUES (?, ?, ?, ?, ?, 0, 0, 0, 'offline', datetime('now', '-10 minutes'))`
+          )
+            .bind(deviceId, hwId, sess.customer_id, b.name || hwId, b.macAddress || null)
+            .run();
+        }
+
+        const mqttUser = `dev_${hwId.toLowerCase().replace(/[^a-z0-9]/g, "_")}`;
+        const mqttPass = randomHex(18);
+        const hmacKey = randomHex(24);
+        await writeAudit(env, sess.customer_id, "device.provisioned", hwId, "Awaiting hardware MQTT heartbeat");
+        return json({
+          deviceId,
+          hardwareId: hwId,
+          mqtt: { host: "mqtt.aquacontrol.local", port: 8883, username: mqttUser, password: mqttPass },
+          hmacKey,
+          watchdogTimeoutSec: DEVICE_ONLINE_TIMEOUT_SEC,
+        });
+      }
+
+      // Server Watchdog Connection Verification endpoint (polled by Setup Wizard & App)
+      const statusMatch = pathname.match(/^\/api\/devices\/([^/]+)\/status$/);
+      if (statusMatch && method === "GET") {
+        const authHdr = req.headers.get("authorization") ?? "";
+        const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+        let authorized = false;
+        let customerId: string | null = null;
+        if (bearer) {
+          const th = await sha256Hex(bearer);
+          const sess = await env.DB.prepare(
+            `SELECT customer_id, expires_at FROM customer_sessions WHERE token_hash = ?`
+          )
+            .bind(th)
+            .first<{ customer_id: string; expires_at: number }>();
+          if (sess && sess.expires_at >= Math.floor(Date.now() / 1000)) {
+            authorized = true;
+            customerId = sess.customer_id;
+          }
+        }
+        if (!authorized) {
+          const adminSess = await getAdminSession(req, env);
+          if (adminSess) authorized = true;
+        }
+        if (!authorized) return json({ error: "Unauthorized" }, 401);
+
+        await runWatchdogSweep(env.DB);
+        const idOrHw = decodeURIComponent(statusMatch[1]);
+        const dev = await env.DB.prepare(
+          customerId
+            ? `SELECT * FROM devices WHERE (id = ? OR hardware_id = ?) AND customer_id = ?`
+            : `SELECT * FROM devices WHERE id = ? OR hardware_id = ?`
+        )
+          .bind(...(customerId ? [idOrHw, idOrHw, customerId] : [idOrHw, idOrHw]))
+          .first<Record<string, unknown>>();
+
+        if (!dev) return json({ error: "Device not found" }, 404);
+        const evaluated = computeWatchdogStatus(dev);
+        return json({
+          deviceId: evaluated.id,
+          hardwareId: evaluated.hardware_id,
+          online: evaluated.online,
+          main_online: evaluated.main_online === 1,
+          sub_online: evaluated.sub_online === 1,
+          mqtt_connected: evaluated.mqtt_connected === 1,
+          health_status: evaluated.health_status,
+          last_seen_at: evaluated.last_seen_at,
+          seconds_since_seen: evaluated.seconds_since_seen,
+          watchdog_timeout_sec: DEVICE_ONLINE_TIMEOUT_SEC,
+        });
       }
 
       if (pathname === "/api/tanks" && method === "POST") {
@@ -517,6 +668,7 @@ export default {
         if (!session) return json({ error: "Unauthorized" }, 401);
 
         if (pathname === "/api/admin/dashboard" && method === "GET") {
+          await runWatchdogSweep(env.DB);
           const [c, d, a, fw] = await Promise.all([
             env.DB.prepare("SELECT COUNT(*) AS cnt FROM customers").first<{ cnt: number }>(),
             env.DB.prepare(
@@ -569,9 +721,10 @@ export default {
               created_at: string;
             }>()
           ).results;
+          await runWatchdogSweep(env.DB);
           const devices = (
             await env.DB.prepare("SELECT * FROM devices ORDER BY created_at DESC").all<Record<string, unknown>>()
-          ).results;
+          ).results.map(computeWatchdogStatus);
 
           const usersWithDevices = customers.map((c) => {
             const owned = devices.filter((d) => d.customer_id === c.id);
@@ -602,13 +755,14 @@ export default {
         }
 
         if (pathname === "/api/admin/devices" && method === "GET") {
+          await runWatchdogSweep(env.DB);
           const rows = await env.DB.prepare(
             `SELECT d.*, c.full_name AS customer_name, c.email AS customer_email
              FROM devices d
              LEFT JOIN customers c ON c.id = d.customer_id
              ORDER BY d.created_at DESC`
-          ).all();
-          return json({ devices: rows.results });
+          ).all<Record<string, unknown>>();
+          return json({ devices: rows.results.map(computeWatchdogStatus) });
         }
 
         if (pathname === "/api/admin/devices" && method === "POST") {

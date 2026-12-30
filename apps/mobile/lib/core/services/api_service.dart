@@ -280,6 +280,17 @@ class ApiService {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> checkDeviceStatus(String deviceIdOrHw) async {
+    final res = await http.get(
+      Uri.parse('$_baseUrl/api/devices/${Uri.encodeComponent(deviceIdOrHw)}/status'),
+      headers: _headers,
+    );
+    if (res.statusCode >= 400) {
+      throw Exception('Watchdog status check failed (${res.statusCode})');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   Future<void> createTank(Map<String, dynamic> payload) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/api/tanks'),
