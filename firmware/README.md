@@ -27,6 +27,14 @@ Two-node architecture communicating over **ESP-NOW** with CRC16 packet validatio
 - `GPIO 12` → Provisioning Mode / Factory Reset Button (hold 5s at boot)
 - `GPIO 2` → Status LED
 
+## Build & Flash (Arduino IDE)
+
+Self-contained Arduino IDE sketches (supporting ESP32 Arduino Core 2.x and 3.x) are ready under:
+- [`firmware/arduino/AquaControl_Main_Node/AquaControl_Main_Node.ino`](arduino/AquaControl_Main_Node/AquaControl_Main_Node.ino)
+- [`firmware/arduino/AquaControl_Sub_Node/AquaControl_Sub_Node.ino`](arduino/AquaControl_Sub_Node/AquaControl_Sub_Node.ino)
+
+See [`firmware/arduino/ARDUINO_IDE_GUIDE.md`](arduino/ARDUINO_IDE_GUIDE.md) for Boards Manager URL, required Library Manager versions, and Partition Scheme (`Minimal SPIFFS` for Main Node).
+
 ## Build & Flash (PlatformIO)
 
 ```bash
