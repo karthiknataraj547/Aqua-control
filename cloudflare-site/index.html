@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AquaControl — IoT Smart Water Tank Admin</title>
+  <style>
+    :root {
+      --bg: #141210;
+      --bg-deep: #110f0d;
+      --card: rgba(34, 30, 26, 0.92);
+      --border: rgba(255, 255, 255, 0.08);
+      --amber: #f5b461;
+      --amber-hi: #ffd08a;
+      --water: #38bdf8;
+      --ok: #34d399;
+      --danger: #f87171;
+      --text: #f7f5f2;
+      --muted: #a39e96;
+      --subtle: #7a736b;
+      --font: "Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background:
+        radial-gradient(ellipse 65% 45% at 88% -8%, rgba(245, 180, 97, 0.09), transparent 60%),
+        radial-gradient(ellipse 45% 35% at 15% 110%, rgba(56, 189, 248, 0.05), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+    aside {
+      width: 268px;
+      flex-shrink: 0;
+      background: rgba(17, 15, 13, 0.95);
+      border-right: 1px solid var(--border);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 14px; border-bottom: 1px solid var(--border); }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(245, 180, 97, 0.14);
+      border: 1px solid rgba(245, 180, 97, 0.45);
+      display: grid; place-items: center; font-size: 18px;
+      box-shadow: 0 0 18px rgba(245, 180, 97, 0.2);
+    }
+    .brand h1 { font-size: 14px; margin: 0; }
+    .brand span { font-size: 10px; letter-spacing: 0.2em; color: var(--amber); text-transform: uppercase; font-weight: 700; }
+    .group-title { font-size: 9.5px; letter-spacing: 0.18em; color: var(--subtle); text-transform: uppercase; padding: 0 10px 6px; font-weight: 700; }
+    .nav-btn {
+      width: 100%; border: 1px solid transparent; background: transparent; color: var(--muted);
+      padding: 7px 10px; border-radius: 10px; font-size: 12px; font-weight: 500;
+      text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      transition: 0.15s;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+    .nav-btn.active { background: rgba(245,180,97,0.14); color: var(--amber-hi); border-color: rgba(245,180,97,0.38); }
+    main { flex: 1; min-width: 0; }
+    header {
+      padding: 18px 28px; border-bottom: 1px solid var(--border);
+      background: rgba(20,18,16,0.82); backdrop-filter: blur(12px);
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      position: sticky; top: 0; z-index: 10;
+    }
+    header h2 { margin: 0; font-size: 19px; }
+    header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 10px; font-family: var(--mono); padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--muted);
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.1); }
+    .badge.warn { color: var(--amber-hi); border-color: rgba(245,180,97,0.38); background: rgba(245,180,97,0.12); }
+    .badge.danger { color: var(--danger); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.12); }
+    .badge.water { color: var(--water); border-color: rgba(56,189,248,0.35); background: rgba(56,189,248,0.1); }
+    .content { padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .card {
+      background: linear-gradient(160deg, rgba(38,34,30,0.9), rgba(24,21,18,0.95));
+      border: 1px solid var(--border); border-radius: 20px; padding: 18px 20px;
+    }
+    .kpi-label { font-size: 10.5px; letter-spacing: 0.14em; color: var(--subtle); text-transform: uppercase; font-weight: 700; }
+    .kpi-value { font-size: 26px; font-weight: 800; margin: 8px 0 4px; color: var(--text); }
+    .kpi-hint { font-size: 11px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: 1.1fr 1.6fr; gap: 16px; }
+    .user-card { border-radius: 20px; border: 1px solid var(--border); background: var(--card); overflow: hidden; }
+    .user-head {
+      padding: 16px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      cursor: pointer; background: transparent; border: 0; width: 100%; color: inherit; text-align: left;
+    }
+    .user-body { border-top: 1px solid var(--border); padding: 16px 20px; background: rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--subtle); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .mono { font-family: var(--mono); }
+    .amber { color: var(--amber-hi); }
+    .hidden { display: none; }
+    @media (max-width: 900px) {
+      aside { display: none; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar"></aside>
+  <main>
+    <header>
+      <div>
+        <h2 id="page-title">Fleet Overview <span class="badge warn">STATIC PREVIEW</span></h2>
+        <p id="page-sub">Cloudflare edge preview · Full Next.js + PostgreSQL + EMQX backend deploys via Docker Compose.</p>
+      </div>
+      <span class="badge ok">● Cloudflare Workers Assets</span>
+    </header>
+    <div class="content" id="view"></div>
+  </main>
+
+  <script>
+    const GROUPS = [
+      { title: "Monitoring & Analytics", items: [
+        { id: "dashboard", label: "Dashboard" },
+        { id: "telemetry", label: "Telemetry Viewer" },
+        { id: "reports", label: "Reports" },
+        { id: "alerts", label: "Rules & Alerts" },
+      ]},
+      { title: "Device & Fleet Management", items: [
+        { id: "devices", label: "Devices" },
+        { id: "groups", label: "Device Groups / Fleets" },
+        { id: "templates", label: "Device Templates" },
+        { id: "provisioning", label: "Provisioning / Onboarding" },
+        { id: "firmware", label: "Firmware Updates" },
+      ]},
+      { title: "Operations & Automation", items: [
+        { id: "jobs", label: "Jobs / Tasks" },
+        { id: "workflows", label: "Workflows" },
+        { id: "schedules", label: "Schedules" },
+      ]},
+      { title: "Security & Access Control", items: [
+        { id: "users", label: "Users (Device & Health)" },
+        { id: "roles", label: "Roles & Permissions" },
+        { id: "certs", label: "Certificates & Keys" },
+        { id: "audit", label: "Audit Logs" },
+      ]},
+      { title: "Connectivity & Integrations", items: [
+        { id: "network", label: "Network Settings" },
+        { id: "integrations", label: "Integrations" },
+        { id: "edge", label: "IoT Edge / Gateways" },
+      ]},
+      { title: "Application Configuration", items: [
+        { id: "settings", label: "App Settings" },
+        { id: "data", label: "Data Management" },
+        { id: "features", label: "Feature Toggles" },
+        { id: "health", label: "System Health" },
+      ]},
+      { title: "Maintenance & Support", items: [
+        { id: "diagnostics", label: "Diagnostics" },
+        { id: "logs", label: "Logs" },
+        { id: "support", label: "Support Tools" },
+        { id: "docs", label: "Documentation" },
+      ]},
+    ];
+
+    const DEMO_ACCOUNTS = [
+      {
+        name: "Account A (Sample)",
+        meta: "demo-a@example.invalid · Lakeview Property",
+        health: "ok", healthLabel: "HEALTHY",
+        devices: [
+          { id: "AQC-MAIN-0001", tank: "Overhead Tank A", main: true, sub: true, level: "72.5%", vol: "1450 / 2000 L", tds: "218 ppm", pump: "RUNNING", rssi: "-54 dBm", fw: "v2.4.1", health: "ok" }
+        ]
+      },
+      {
+        name: "Account B (Sample)",
+        meta: "demo-b@example.invalid · Terrace Property",
+        health: "warn", healthLabel: "WARNING",
+        devices: [
+          { id: "AQC-MAIN-0002", tank: "North Tank 5KL", main: true, sub: false, level: "48.0%", vol: "2400 / 5000 L", tds: "304 ppm", pump: "FAULT", rssi: "-63 dBm", fw: "v2.4.1", health: "warn" }
+        ]
+      }
+    ];
+
+    function buildSparkline(points, color) {
+      const w = 420, h = 110, max = Math.max(...points, 1);
+      const step = w / (points.length - 1);
+      const coords = points.map((v, i) => `${(i * step).toFixed(1)},${(h - 14 - (v / max) * (h - 26)).toFixed(1)}`).join(" ");
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto">
+        <polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
+      </svg>`;
+    }
+
+    function renderDashboard() {
+      return `
+        <div class="kpis">
+          <div class="card"><div class="kpi-label">Architecture</div><div class="kpi-value">ESP32 × 2</div><div class="kpi-hint">Main + Sub Node over ESP-NOW</div></div>
+          <div class="card"><div class="kpi-label">Ultrasonic</div><div class="kpi-value amber">A02YYUW</div><div class="kpi-hint">Waterproof UART + median filter</div></div>
+          <div class="card"><div class="kpi-label">Storage Policy</div><div class="kpi-value" style="color:var(--water)">400 Days</div><div class="kpi-hint">TimescaleDB compression + RLS</div></div>
+          <div class="card"><div class="kpi-label">Safety Engine</div><div class="kpi-value" style="color:var(--ok)">Local-First</div><div class="kpi-hint">Latched E-STOP &amp; subnode lockout</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="kpi-label">Water Level Trend (Illustrative Preview)</div>
+            <p class="kpi-hint">Connect your live Next.js + TimescaleDB backend for real MQTT streams.</p>
+            ${buildSparkline([68, 64, 51, 31, 79, 72, 65, 59, 44, 88, 73], "#38bdf8")}
+          </div>
+          <div class="card">
+            <div class="kpi-label">Deployment Architecture</div>
+            <table>
+              <thead><tr><th>Layer</th><th>Stack</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Edge Hardware</td><td class="mono">ESP32 Main + Sub (ESP-NOW, BLE PoP)</td><td><span class="badge ok">BUILT (0 WARN)</span></td></tr>
+                <tr><td>Mobile App</td><td class="mono">Flutter Android APK (50.3 MB)</td><td><span class="badge ok">BUILT</span></td></tr>
+                <tr><td>Backend &amp; Admin</td><td class="mono">Next.js 15 + PostgreSQL + RLS</td><td><span class="badge ok">41 ROUTES</span></td></tr>
+                <tr><td>Workers &amp; Broker</td><td class="mono">EMQX TLS + Redis + WS Gateway</td><td><span class="badge water">DOCKER READY</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function renderUsers() {
+      return DEMO_ACCOUNTS.map((u, idx) => `
+        <div class="user-card">
+          <button class="user-head" onclick="this.nextElementSibling.classList.toggle('hidden')">
+            <div>
+              <strong>${u.name}</strong>
+              <span class="badge ${u.health}" style="margin-left:8px">${u.healthLabel}</span>
+              <div class="kpi-hint mono" style="margin-top:4px">${u.meta}</div>
+            </div>
+            <span class="badge">${u.devices.length} device(s) · Click to expand</span>
+          </button>
+          <div class="user-body ${idx === 0 ? "" : "hidden"}">
+            <table>
+              <thead><tr><th>Device ID</th><th>Tank</th><th>Nodes</th><th>Level</th><th>TDS</th><th>Pump</th><th>Health</th></tr></thead>
+              <tbody>
+                ${u.devices.map(d => `<tr>
+                  <td class="mono amber">${d.id}</td>
+                  <td>${d.tank}</td>
+                  <td><span class="badge ${d.main ? 'ok' : 'danger'}">M</span> <span class="badge ${d.sub ? 'ok' : 'warn'}">S</span></td>
+                  <td class="mono">${d.level} <div class="kpi-hint">${d.vol}</div></td>
+                  <td class="mono" style="color:var(--water)">${d.tds}</td>
+                  <td><span class="badge ${d.pump === 'RUNNING' ? 'water' : 'warn'}">${d.pump}</span></td>
+                  <td><span class="badge ${d.health}">${d.health === 'ok' ? 'HEALTHY' : 'WARNING'}</span></td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+            <div class="card" style="padding:12px 16px">
+              <div class="kpi-label">Illustrative Telemetry Preview (${u.devices[0].id})</div>
+              ${buildSparkline([62, 58, 49, 76, 72, 68], "#f5b461")}
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderModule(label) {
+      return `
+        <div class="card">
+          <div class="kpi-label">${label}</div>
+          <h3 style="margin:8px 0">Static Cloudflare Preview</h3>
+          <p class="kpi-hint" style="line-height:1.6">
+            This module is fully implemented inside <code>apps/web/src/app/admin/</code> for the Node.js + PostgreSQL + TimescaleDB + EMQX runtime.
+            Deploy the full backend stack using <code>infra/docker-compose.yml</code> (or a Node VPS / Railway / Render instance) to enable live telemetry, RBAC sessions, and signed MQTT commands.
+          </p>
+          <div style="margin-top:14px">
+            <a href="https://github.com/karthiknataraj547/Aqua-control" target="_blank" class="badge warn" style="text-decoration:none">
+              View Source on GitHub →
+            </a>
+          </div>
+        </div>`;
+    }
+
+    let activeId = "dashboard";
+    function draw() {
+      const sb = document.getElementById("sidebar");
+      sb.innerHTML = `<div class="brand"><div class="brand-icon">💧</div><div><h1>AquaControl</h1><span>IoT Admin Console</span></div></div>` +
+        GROUPS.map(g => `<div><div class="group-title">${g.title}</div>` +
+          g.items.map(i => `<button class="nav-btn ${i.id === activeId ? 'active' : ''}" onclick="selectTab('${i.id}', '${i.label}')">${i.label}</button>`).join("") +
+        `</div>`).join("");
+
+      const view = document.getElementById("view");
+      if (activeId === "dashboard") view.innerHTML = renderDashboard();
+      else if (activeId === "users") view.innerHTML = renderUsers();
+      else view.innerHTML = renderModule(document.querySelector(".nav-btn.active")?.textContent || activeId);
+    }
+
+    window.selectTab = function(id, label) {
+      activeId = id;
+      document.getElementById("page-title").innerHTML = `${label} <span class="badge warn">STATIC PREVIEW</span>`;
+      draw();
+    };
+    draw();
+  </script>
+</body>
+</html>
