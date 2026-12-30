@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AquaControl Admin Login · Google Authenticator</title>
+  <style>
+    :root {
+      --bg: #141210;
+      --card: rgba(34, 30, 26, 0.94);
+      --border: rgba(255, 255, 255, 0.09);
+      --amber: #f5b461;
+      --amber-hi: #ffd08a;
+      --ok: #34d399;
+      --danger: #f87171;
+      --text: #f7f5f2;
+      --muted: #a39e96;
+      --font: "Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: var(--font); color: var(--text); min-height: 100vh;
+      display: grid; place-items: center; padding: 24px;
+      background:
+        radial-gradient(ellipse 65% 45% at 88% -8%, rgba(245, 180, 97, 0.1), transparent 60%),
+        var(--bg);
+    }
+    .card {
+      width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 24px; padding: 32px; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(245, 180, 97, 0.14); border: 1px solid rgba(245, 180, 97, 0.45);
+      display: grid; place-items: center; font-size: 20px;
+    }
+    label { display: block; margin-bottom: 14px; }
+    label span { display: block; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 12px 14px; border-radius: 14px; outline: none;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text); font-size: 14px; font-family: inherit;
+    }
+    input:focus { border-color: var(--amber); }
+    input.totp { font-family: var(--mono); text-align: center; letter-spacing: 0.35em; font-size: 20px; font-weight: 700; }
+    .btn {
+      width: 100%; padding: 13px; border: 0; border-radius: 999px; cursor: pointer;
+      background: linear-gradient(135deg, #ffd08a 0%, #f5b461 55%, #d98d32 100%);
+      color: #141210; font-weight: 800; font-size: 14px;
+      box-shadow: 0 0 22px rgba(245, 180, 97, 0.25);
+    }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-ghost {
+      background: rgba(255,255,255,0.05); color: var(--amber-hi); border: 1px solid rgba(245,180,97,0.35);
+      padding: 8px 14px; border-radius: 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .secret-box {
+      padding: 14px; border-radius: 16px; background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(245, 180, 97, 0.3); margin: 14px 0;
+    }
+    .secret-key { font-family: var(--mono); font-size: 15px; color: var(--amber-hi); letter-spacing: 0.14em; word-break: break-all; margin: 6px 0 8px; }
+    .err { padding: 11px 14px; border-radius: 12px; background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.4); color: var(--danger); font-size: 12px; margin-bottom: 14px; }
+    .hidden { display: none; }
+    .note { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <div class="logo">🔐</div>
+      <div>
+        <h1 style="margin:0;font-size:19px" id="heading">AquaControl Admin</h1>
+        <p style="margin:2px 0 0;font-size:12px;color:var(--muted)" id="subheading">Checking security status…</p>
+      </div>
+    </div>
+
+    <div id="error" class="err hidden"></div>
+
+    <!-- Standard Login Form (Email + Password + Google Authenticator TOTP) -->
+    <form id="login-form" class="hidden">
+      <label><span>Admin Email</span><input type="email" id="l-email" required placeholder="admin@yourdomain.com" /></label>
+      <label><span>Password</span><input type="password" id="l-pass" required placeholder="••••••••" /></label>
+      <label><span>Google Authenticator Code (6 digits)</span><input class="totp" type="text" id="l-totp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="000000" /></label>
+      <button type="submit" class="btn" id="l-btn">Sign In with Google Authenticator</button>
+    </form>
+
+    <!-- One-Time First Admin Setup + Google Authenticator Enrollment -->
+    <div id="setup-wrap" class="hidden">
+      <div id="setup-step1">
+        <label><span>Full Name</span><input type="text" id="s-name" value="AquaControl Admin" required /></label>
+        <label><span>Admin Email</span><input type="email" id="s-email" required placeholder="you@yourdomain.com" /></label>
+        <label><span>Create Strong Password (min 8 chars)</span><input type="password" id="s-pass" minlength="8" required placeholder="••••••••" /></label>
+        <button type="button" class="btn" id="s-begin-btn">Generate Google Authenticator Key →</button>
+      </div>
+
+      <div id="setup-step2" class="hidden">
+        <p style="font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.5">
+          Open <strong>Google Authenticator</strong> on your phone → tap <strong>+</strong> → choose <strong>Enter a setup key</strong> → select <strong>Time based</strong>:
+        </p>
+        <div class="secret-box">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)">Setup Key (kept private, never sent to 3rd parties)</div>
+          <div class="secret-key" id="s-secret"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn-ghost" id="copy-key">Copy Setup Key</button>
+            <a id="otpauth-link" class="btn-ghost" style="text-decoration:none">Open in Authenticator App</a>
+          </div>
+        </div>
+        <label><span>Enter 6-digit code from Google Authenticator</span><input class="totp" type="text" id="s-totp" inputmode="numeric" maxlength="6" placeholder="000000" /></label>
+        <button type="button" class="btn" id="s-complete-btn">Verify &amp; Activate Admin Panel</button>
+      </div>
+    </div>
+
+    <div class="note">
+      Protected by <strong>Cloudflare D1</strong> sessions (<code>HttpOnly; Secure</code>), PBKDF2-SHA256 password hashing (100k rounds), and mandatory <strong>RFC 6238 Google Authenticator 2FA</strong>.
+      <br /><a href="/" style="color:var(--amber);text-decoration:none">← Back to AquaControl Home</a>
+    </div>
+  </div>
+
+  <script>
+    const errEl = document.getElementById('error');
+    const showErr = (m) => { errEl.textContent = m; errEl.classList.remove('hidden'); };
+    const hideErr = () => errEl.classList.add('hidden');
+    let pendingSecret = '';
+
+    async function init() {
+      const res = await fetch('/api/admin/auth/status');
+      const data = await res.json();
+      if (data.authenticated) { location.href = '/admin'; return; }
+      if (data.needsSetup) {
+        document.getElementById('heading').textContent = 'First-Time Admin Setup';
+        document.getElementById('subheading').textContent = 'Create admin account & pair Google Authenticator';
+        document.getElementById('setup-wrap').classList.remove('hidden');
+      } else {
+        document.getElementById('subheading').textContent = 'Sign in with password & Google Authenticator';
+        document.getElementById('login-form').classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('s-begin-btn').onclick = async () => {
+      hideErr();
+      const email = document.getElementById('s-email').value.trim();
+      const pass = document.getElementById('s-pass').value;
+      if (!email.includes('@') || pass.length < 8) return showErr('Enter a valid email and at least 8 characters for password.');
+      const res = await fetch('/api/admin/auth/setup/begin', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (!res.ok) return showErr(data.error || 'Setup failed');
+      pendingSecret = data.secret;
+      document.getElementById('s-secret').textContent = data.secret.match(/.{1,4}/g).join(' ');
+      document.getElementById('otpauth-link').href = data.otpauthUri;
+      document.getElementById('setup-step1').classList.add('hidden');
+      document.getElementById('setup-step2').classList.remove('hidden');
+    };
+
+    document.getElementById('copy-key').onclick = () => {
+      navigator.clipboard.writeText(pendingSecret);
+      document.getElementById('copy-key').textContent = 'Copied!';
+    };
+
+    document.getElementById('s-complete-btn').onclick = async () => {
+      hideErr();
+      const btn = document.getElementById('s-complete-btn');
+      btn.disabled = true;
+      const res = await fetch('/api/admin/auth/setup/complete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: document.getElementById('s-name').value.trim(),
+          email: document.getElementById('s-email').value.trim(),
+          password: document.getElementById('s-pass').value,
+          totpSecret: pendingSecret,
+          totpCode: document.getElementById('s-totp').value.trim()
+        })
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      if (!res.ok) return showErr(data.error || 'Verification failed');
+      location.href = '/admin';
+    };
+
+    document.getElementById('login-form').onsubmit = async (e) => {
+      e.preventDefault();
+      hideErr();
+      const btn = document.getElementById('l-btn');
+      btn.disabled = true;
+      const res = await fetch('/api/admin/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('l-email').value.trim(),
+          password: document.getElementById('l-pass').value,
+          totpCode: document.getElementById('l-totp').value.trim()
+        })
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      if (!res.ok) return showErr(data.error || 'Invalid credentials or 2FA code');
+      location.href = '/admin';
+    };
+
+    init();
+  </script>
+</body>
+</html>

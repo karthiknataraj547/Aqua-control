@@ -1,0 +1,526 @@
+import {
+  buildOtpAuthUri,
+  generateBase32Secret,
+  hashPassword,
+  randomHex,
+  sha256Hex,
+  timingSafeEqual,
+  verifyPassword,
+  verifyTotp,
+} from "./totp";
+
+interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<{ success: boolean }>;
+}
+
+interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+}
+
+interface Fetcher {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
+
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  INGEST_API_KEY?: string;
+}
+
+const SESSION_COOKIE = "aqc_admin_session";
+const SESSION_TTL_SEC = 7 * 24 * 60 * 60;
+
+function json(data: unknown, status = 200, headers?: Record<string, string>): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+      ...headers,
+    },
+  });
+}
+
+function redirect(location: string): Response {
+  return new Response(null, { status: 302, headers: { Location: location, "Cache-Control": "no-store" } });
+}
+
+function parseCookies(req: Request): Record<string, string> {
+  const raw = req.headers.get("cookie") ?? "";
+  const map: Record<string, string> = {};
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) map[k] = decodeURIComponent(v);
+  }
+  return map;
+}
+
+function setSessionCookie(token: string, maxAgeSec = SESSION_TTL_SEC): string {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSec}`;
+}
+
+function clearSessionCookie(): string {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
+async function getAdminSession(req: Request, env: Env): Promise<{
+  id: string;
+  email: string;
+  full_name: string;
+  role: string;
+} | null> {
+  const cookies = parseCookies(req);
+  const token = cookies[SESSION_COOKIE];
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+  const row = await env.DB.prepare(
+    `SELECT a.id, a.email, a.full_name, a.role, s.expires_at
+     FROM sessions s
+     JOIN admin_users a ON a.id = s.admin_id
+     WHERE s.token_hash = ?`
+  )
+    .bind(tokenHash)
+    .first<{ id: string; email: string; full_name: string; role: string; expires_at: number }>();
+
+  if (!row || row.expires_at < now) return null;
+  return { id: row.id, email: row.email, full_name: row.full_name, role: row.role };
+}
+
+async function createSession(adminId: string, env: Env): Promise<string> {
+  const token = randomHex(32);
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
+  await env.DB.prepare(
+    `INSERT INTO sessions (token_hash, admin_id, expires_at) VALUES (?, ?, ?)`
+  )
+    .bind(tokenHash, adminId, expiresAt)
+    .run();
+  return token;
+}
+
+async function writeAudit(
+  env: Env,
+  actorEmail: string | null,
+  action: string,
+  target: string,
+  details = ""
+) {
+  await env.DB.prepare(
+    `INSERT INTO audit_logs (id, actor_email, action, target, details) VALUES (?, ?, ?, ?, ?)`
+  )
+    .bind(crypto.randomUUID(), actorEmail, action, target, details)
+    .run();
+}
+
+async function serveAsset(env: Env, req: Request, assetPath: string): Promise<Response> {
+  const url = new URL(req.url);
+  url.pathname = assetPath;
+  const res = await env.ASSETS.fetch(new Request(url.toString(), { method: "GET" }));
+  const headers = new Headers(res.headers);
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Cache-Control", assetPath.endsWith(".js") ? "public, max-age=3600" : "no-store");
+  return new Response(res.body, { status: res.status, headers });
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    const { pathname } = url;
+    const method = req.method.toUpperCase();
+
+    try {
+      // Allow static JS helper (local QR encoder)
+      if (pathname === "/qr.js" && method === "GET") {
+        return serveAsset(env, req, "/qr.js");
+      }
+
+      // Block direct access to internal HTML filenames (enforce /admin gate!)
+      if (pathname === "/admin.html" || pathname === "/login.html" || pathname === "/landing.html") {
+        return redirect("/admin");
+      }
+
+      // Public landing page — NEVER exposes the admin panel at /
+      if (pathname === "/" && method === "GET") {
+        return serveAsset(env, req, "/landing.html");
+      }
+
+      // Health endpoint connected to real Cloudflare D1
+      if (pathname === "/api/health" && method === "GET") {
+        await env.DB.prepare("SELECT 1 AS ok").first();
+        return json({
+          status: "ok",
+          service: "aquacontrol-cloudflare-worker",
+          database: "d1-connected",
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      // ─────────────────────────────────────────────────────────────────────
+      // Admin Authentication + Google Authenticator (TOTP 2FA)
+      // ─────────────────────────────────────────────────────────────────────
+      if (pathname === "/api/admin/auth/status" && method === "GET") {
+        const countRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM admin_users").first<{ cnt: number }>();
+        const needsSetup = (countRow?.cnt ?? 0) === 0;
+        const session = await getAdminSession(req, env);
+        return json({ needsSetup, authenticated: Boolean(session), user: session });
+      }
+
+      if (pathname === "/api/admin/auth/setup/begin" && method === "POST") {
+        const countRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM admin_users").first<{ cnt: number }>();
+        if ((countRow?.cnt ?? 0) > 0) {
+          return json({ error: "Admin account is already configured. Please sign in." }, 403);
+        }
+        const body = (await req.json().catch(() => ({}))) as { email?: string };
+        const email = (body.email ?? "admin@aquacontrol.app").trim().toLowerCase();
+        const secret = generateBase32Secret(20);
+        const otpauthUri = buildOtpAuthUri(email, secret, "AquaControl Admin");
+        return json({ email, secret, otpauthUri });
+      }
+
+      if (pathname === "/api/admin/auth/setup/complete" && method === "POST") {
+        const countRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM admin_users").first<{ cnt: number }>();
+        if ((countRow?.cnt ?? 0) > 0) {
+          return json({ error: "Initial setup is locked." }, 403);
+        }
+        const body = (await req.json().catch(() => ({}))) as {
+          fullName?: string;
+          email?: string;
+          password?: string;
+          totpSecret?: string;
+          totpCode?: string;
+        };
+        const email = (body.email ?? "").trim().toLowerCase();
+        const fullName = (body.fullName ?? "AquaControl Admin").trim();
+        const password = body.password ?? "";
+        const totpSecret = (body.totpSecret ?? "").trim().toUpperCase();
+        const totpCode = (body.totpCode ?? "").trim();
+
+        if (!email.includes("@") || password.length < 8 || totpSecret.length < 16) {
+          return json({ error: "Provide a valid email, 8+ char password, and Authenticator secret." }, 400);
+        }
+        const validTotp = await verifyTotp(totpSecret, totpCode, 1);
+        if (!validTotp) {
+          return json({ error: "Invalid 6-digit Google Authenticator code. Check your phone clock and retry." }, 401);
+        }
+
+        const adminId = crypto.randomUUID();
+        const passwordHash = await hashPassword(password);
+        await env.DB.prepare(
+          `INSERT INTO admin_users (id, email, full_name, password_hash, totp_secret, totp_enabled, role)
+           VALUES (?, ?, ?, ?, ?, 1, 'admin')`
+        )
+          .bind(adminId, email, fullName, passwordHash, totpSecret)
+          .run();
+
+        const token = await createSession(adminId, env);
+        await writeAudit(env, email, "admin.setup_completed", email, "Google Authenticator 2FA enrolled");
+        return json(
+          { ok: true, user: { id: adminId, email, full_name: fullName, role: "admin" } },
+          201,
+          { "Set-Cookie": setSessionCookie(token) }
+        );
+      }
+
+      if (pathname === "/api/admin/auth/login" && method === "POST") {
+        const body = (await req.json().catch(() => ({}))) as {
+          email?: string;
+          password?: string;
+          totpCode?: string;
+        };
+        const email = (body.email ?? "").trim().toLowerCase();
+        const password = body.password ?? "";
+        const totpCode = (body.totpCode ?? "").trim();
+
+        const admin = await env.DB.prepare(
+          `SELECT id, email, full_name, password_hash, totp_secret, totp_enabled, role
+           FROM admin_users WHERE email = ?`
+        )
+          .bind(email)
+          .first<{
+            id: string;
+            email: string;
+            full_name: string;
+            password_hash: string;
+            totp_secret: string;
+            totp_enabled: number;
+            role: string;
+          }>();
+
+        if (!admin || !(await verifyPassword(password, admin.password_hash))) {
+          return json({ error: "Invalid email or password." }, 401);
+        }
+
+        if (admin.totp_enabled === 1) {
+          const ok2fa = await verifyTotp(admin.totp_secret, totpCode, 1);
+          if (!ok2fa) {
+            return json({ error: "Invalid 6-digit Google Authenticator code." }, 401);
+          }
+        }
+
+        const token = await createSession(admin.id, env);
+        await writeAudit(env, admin.email, "admin.login", admin.email, "Verified password + Google Authenticator");
+        return json(
+          { ok: true, user: { id: admin.id, email: admin.email, full_name: admin.full_name, role: admin.role } },
+          200,
+          { "Set-Cookie": setSessionCookie(token) }
+        );
+      }
+
+      if (pathname === "/api/admin/auth/logout" && method === "POST") {
+        const cookies = parseCookies(req);
+        if (cookies[SESSION_COOKIE]) {
+          const tokenHash = await sha256Hex(cookies[SESSION_COOKIE]);
+          await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+        }
+        return json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
+      }
+
+      // Device telemetry ingest endpoint (requires x-ingest-key secret if configured)
+      if (pathname === "/api/ingest" && method === "POST") {
+        if (!env.INGEST_API_KEY) {
+          return json({ error: "INGEST_API_KEY secret is not configured on this Worker." }, 503);
+        }
+        const key = req.headers.get("x-ingest-key") ?? "";
+        if (!timingSafeEqual(key, env.INGEST_API_KEY)) {
+          return json({ error: "Unauthorized ingest key" }, 403);
+        }
+        const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+        const hwId = String(b.hardware_id ?? "").trim();
+        if (!hwId) return json({ error: "hardware_id required" }, 400);
+
+        const dev = await env.DB.prepare("SELECT id FROM devices WHERE hardware_id = ?")
+          .bind(hwId)
+          .first<{ id: string }>();
+        if (!dev) return json({ error: "Unknown device" }, 404);
+
+        const level = Number(b.water_level_pct ?? 0);
+        const vol = Number(b.water_volume_l ?? 0);
+        const tds = Number(b.tds_ppm ?? 0);
+        const pumpOn = b.pump_running ? 1 : 0;
+        const rssi = Number(b.wifi_rssi_dbm ?? 0);
+        const subOk = b.sub_online === false ? 0 : 1;
+
+        await env.DB.prepare(
+          `INSERT INTO telemetry (device_id, water_level_pct, water_volume_l, tds_ppm, pump_running, wifi_rssi_dbm)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        )
+          .bind(dev.id, level, vol, tds, pumpOn, rssi)
+          .run();
+
+        await env.DB.prepare(
+          `UPDATE devices SET
+             water_level_pct = ?, water_volume_l = ?, tds_ppm = ?,
+             pump_state = ?, wifi_rssi_dbm = ?, sub_online = ?,
+             main_online = 1, mqtt_connected = 1,
+             health_status = ?, last_seen_at = datetime('now')
+           WHERE id = ?`
+        )
+          .bind(level, vol, tds, pumpOn ? "running" : "stopped", rssi, subOk, subOk ? "normal" : "warning", dev.id)
+          .run();
+
+        return json({ ingested: true }, 201);
+      }
+
+      // ─────────────────────────────────────────────────────────────────────
+      // Mandatory Protected /api/admin/* Endpoints
+      // ─────────────────────────────────────────────────────────────────────
+      if (pathname.startsWith("/api/admin/")) {
+        const session = await getAdminSession(req, env);
+        if (!session) return json({ error: "Unauthorized" }, 401);
+
+        if (pathname === "/api/admin/dashboard" && method === "GET") {
+          const [c, d, a, fw] = await Promise.all([
+            env.DB.prepare("SELECT COUNT(*) AS cnt FROM customers").first<{ cnt: number }>(),
+            env.DB.prepare(
+              `SELECT
+                 COUNT(*) AS total,
+                 SUM(CASE WHEN main_online = 1 THEN 1 ELSE 0 END) AS online,
+                 SUM(CASE WHEN main_online = 0 THEN 1 ELSE 0 END) AS main_off,
+                 SUM(CASE WHEN main_online = 1 AND sub_online = 0 THEN 1 ELSE 0 END) AS sub_off,
+                 SUM(CASE WHEN pump_state = 'running' THEN 1 ELSE 0 END) AS active_pumps,
+                 COALESCE(SUM(capacity_liters), 0) AS total_cap
+               FROM devices`
+            ).first<{
+              total: number;
+              online: number;
+              main_off: number;
+              sub_off: number;
+              active_pumps: number;
+              total_cap: number;
+            }>(),
+            env.DB.prepare("SELECT COUNT(*) AS cnt FROM alerts WHERE resolved_at IS NULL").first<{ cnt: number }>(),
+            env.DB.prepare(
+              `SELECT firmware_version AS version, COUNT(*) AS count FROM devices GROUP BY firmware_version ORDER BY count DESC`
+            ).all<{ version: string; count: number }>(),
+          ]);
+
+          return json({
+            user: session,
+            stats: {
+              totalUsers: c?.cnt ?? 0,
+              totalDevices: d?.total ?? 0,
+              onlineDevices: d?.online ?? 0,
+              mainOffline: d?.main_off ?? 0,
+              subOffline: d?.sub_off ?? 0,
+              activePumps: d?.active_pumps ?? 0,
+              totalCapacityL: d?.total_cap ?? 0,
+              openAlerts: a?.cnt ?? 0,
+              firmware: fw.results ?? [],
+            },
+          });
+        }
+
+        if (pathname === "/api/admin/users" && method === "GET") {
+          const customers = (
+            await env.DB.prepare("SELECT * FROM customers ORDER BY created_at DESC").all<{
+              id: string;
+              full_name: string;
+              email: string;
+              mobile_number: string;
+              status: string;
+              created_at: string;
+            }>()
+          ).results;
+          const devices = (
+            await env.DB.prepare("SELECT * FROM devices ORDER BY created_at DESC").all<Record<string, unknown>>()
+          ).results;
+
+          const usersWithDevices = customers.map((c) => {
+            const owned = devices.filter((d) => d.customer_id === c.id);
+            let overallHealth = "offline";
+            if (owned.some((d) => d.health_status === "critical")) overallHealth = "critical";
+            else if (owned.some((d) => d.health_status === "warning")) overallHealth = "warning";
+            else if (owned.length > 0) overallHealth = "normal";
+            return { ...c, overallHealth, devices: owned };
+          });
+          return json({ users: usersWithDevices });
+        }
+
+        if (pathname === "/api/admin/customers" && method === "POST") {
+          const b = (await req.json().catch(() => ({}))) as {
+            fullName?: string;
+            email?: string;
+            mobileNumber?: string;
+          };
+          if (!b.fullName) return json({ error: "Customer name required" }, 400);
+          const id = crypto.randomUUID();
+          await env.DB.prepare(
+            `INSERT INTO customers (id, full_name, email, mobile_number) VALUES (?, ?, ?, ?)`
+          )
+            .bind(id, b.fullName.trim(), b.email?.trim() || null, b.mobileNumber?.trim() || null)
+            .run();
+          await writeAudit(env, session.email, "customer.created", id, b.fullName.trim());
+          return json({ id }, 201);
+        }
+
+        if (pathname === "/api/admin/devices" && method === "GET") {
+          const rows = await env.DB.prepare(
+            `SELECT d.*, c.full_name AS customer_name, c.email AS customer_email
+             FROM devices d
+             LEFT JOIN customers c ON c.id = d.customer_id
+             ORDER BY d.created_at DESC`
+          ).all();
+          return json({ devices: rows.results });
+        }
+
+        if (pathname === "/api/admin/devices" && method === "POST") {
+          const b = (await req.json().catch(() => ({}))) as {
+            hardwareId?: string;
+            name?: string;
+            tankName?: string;
+            propertyName?: string;
+            capacityLiters?: number;
+            customerId?: string;
+            macAddress?: string;
+          };
+          if (!b.hardwareId || !b.name) {
+            return json({ error: "hardwareId and name are required" }, 400);
+          }
+          const id = crypto.randomUUID();
+          await env.DB.prepare(
+            `INSERT INTO devices (id, hardware_id, customer_id, name, property_name, tank_name, capacity_liters, mac_address)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+            .bind(
+              id,
+              b.hardwareId.trim(),
+              b.customerId || null,
+              b.name.trim(),
+              b.propertyName?.trim() || "Primary Property",
+              b.tankName?.trim() || "Overhead Tank",
+              Number(b.capacityLiters ?? 2000),
+              b.macAddress?.trim() || null
+            )
+            .run();
+          await writeAudit(env, session.email, "device.registered", b.hardwareId.trim(), b.name.trim());
+          return json({ id }, 201);
+        }
+
+        if (pathname === "/api/admin/telemetry" && method === "GET") {
+          const rows = await env.DB.prepare(
+            `SELECT t.*, d.hardware_id, d.tank_name
+             FROM telemetry t
+             JOIN devices d ON d.id = t.device_id
+             ORDER BY t.recorded_at DESC
+             LIMIT 100`
+          ).all();
+          return json({ telemetry: rows.results });
+        }
+
+        if (pathname === "/api/admin/alerts" && method === "GET") {
+          const rows = await env.DB.prepare(
+            `SELECT * FROM alerts ORDER BY created_at DESC LIMIT 100`
+          ).all();
+          return json({ alerts: rows.results });
+        }
+
+        if (pathname === "/api/admin/firmware" && method === "GET") {
+          const rows = await env.DB.prepare(
+            `SELECT * FROM firmware_releases ORDER BY created_at DESC LIMIT 50`
+          ).all();
+          return json({ releases: rows.results });
+        }
+
+        if (pathname === "/api/admin/audit-logs" && method === "GET") {
+          const rows = await env.DB.prepare(
+            `SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100`
+          ).all();
+          return json({ logs: rows.results });
+        }
+
+        return json({ error: "Not found" }, 404);
+      }
+
+      // ─────────────────────────────────────────────────────────────────────
+      // Mandatory /admin URL Gate
+      // ─────────────────────────────────────────────────────────────────────
+      if (pathname === "/admin/login" && method === "GET") {
+        const session = await getAdminSession(req, env);
+        if (session) return redirect("/admin");
+        return serveAsset(env, req, "/login.html");
+      }
+
+      if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+        const session = await getAdminSession(req, env);
+        if (!session) return redirect("/admin/login");
+        return serveAsset(env, req, "/admin.html");
+      }
+
+      // Everything else redirects to public landing page
+      return redirect("/");
+    } catch (err) {
+      console.error("[Worker Error]", err);
+      return json({ error: "Internal server error" }, 500);
+    }
+  },
+};

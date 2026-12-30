@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AquaControl — IoT Admin Console</title>
+  <style>
+    :root {
+      --bg: #141210; --card: rgba(34,30,26,.92); --border: rgba(255,255,255,.08);
+      --amber: #f5b461; --amber-hi: #ffd08a; --water: #38bdf8; --ok: #34d399; --danger: #f87171;
+      --text: #f7f5f2; --muted: #a39e96; --subtle: #7a736b;
+      --font: "Plus Jakarta Sans", Inter, system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    aside { width: 268px; flex-shrink: 0; background: #110f0d; border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; border-bottom: 1px solid var(--border); }
+    .logo { width: 38px; height: 38px; border-radius: 50%; background: rgba(245,180,97,.15); border: 1px solid rgba(245,180,97,.45); display: grid; place-items: center; }
+    .group-title { font-size: 9.5px; letter-spacing: .18em; color: var(--subtle); text-transform: uppercase; padding: 0 10px 5px; font-weight: 700; }
+    .nav-btn { width: 100%; border: 1px solid transparent; background: transparent; color: var(--muted); padding: 7px 10px; border-radius: 10px; font-size: 12px; text-align: left; cursor: pointer; }
+    .nav-btn:hover { background: rgba(255,255,255,.04); color: var(--text); }
+    .nav-btn.active { background: rgba(245,180,97,.15); color: var(--amber-hi); border-color: rgba(245,180,97,.38); }
+    main { flex: 1; min-width: 0; }
+    header { padding: 16px 28px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; background: rgba(20,18,16,.88); position: sticky; top: 0; z-index: 10; }
+    .content { padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px 20px; }
+    .label { font-size: 10px; letter-spacing: .14em; color: var(--subtle); text-transform: uppercase; font-weight: 700; }
+    .val { font-size: 26px; font-weight: 800; margin: 6px 0 2px; }
+    .hint { font-size: 11px; color: var(--muted); }
+    .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-family: var(--mono); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.1); }
+    .badge.warn { color: var(--amber-hi); border-color: rgba(245,180,97,.4); background: rgba(245,180,97,.12); }
+    .badge.danger { color: var(--danger); border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.12); }
+    .badge.water { color: var(--water); border-color: rgba(56,189,248,.35); background: rgba(56,189,248,.1); }
+    .btn { padding: 8px 16px; border-radius: 999px; border: 0; background: linear-gradient(135deg,#ffd08a,#f5b461,#d98d32); color: #141210; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .btn-ghost { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255,255,255,.04); color: var(--text); font-size: 12px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; font-size: 10px; letter-spacing: .12em; color: var(--subtle); text-transform: uppercase; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,.04); }
+    .mono { font-family: var(--mono); }
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 10px; margin-bottom: 12px; }
+    input, select { padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: var(--text); font-size: 12px; outline: none; }
+    .user-card { border-radius: 18px; border: 1px solid var(--border); background: var(--card); overflow: hidden; margin-bottom: 12px; }
+    .user-head { width: 100%; padding: 14px 18px; border: 0; background: transparent; color: inherit; display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; }
+    .user-body { border-top: 1px solid var(--border); padding: 14px 18px; background: rgba(0,0,0,.2); }
+    .hidden { display: none; }
+    @media (max-width: 900px) { aside { display: none; } }
+  </style>
+</head>
+<body>
+  <aside id="sidebar"></aside>
+  <main>
+    <header>
+      <div>
+        <h2 style="margin:0;font-size:19px" id="title">Dashboard</h2>
+        <div class="hint" id="subtitle">Connected to live Cloudflare D1 database (<code>aquacontrol-db</code>)</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="badge ok">● D1 Live · 2FA Active</span>
+        <span class="hint mono" id="who"></span>
+        <button class="btn-ghost" onclick="logout()">Sign Out</button>
+      </div>
+    </header>
+    <div class="content" id="view"></div>
+  </main>
+
+  <script>
+    const GROUPS = [
+      { title: "Monitoring & Analytics", items: [
+        { id: "dashboard", label: "Dashboard" },
+        { id: "telemetry", label: "Telemetry Viewer" },
+        { id: "reports", label: "Reports" },
+        { id: "alerts", label: "Rules & Alerts" },
+      ]},
+      { title: "Device & Fleet Management", items: [
+        { id: "devices", label: "Devices" },
+        { id: "groups", label: "Device Groups / Fleets" },
+        { id: "templates", label: "Device Templates" },
+        { id: "provisioning", label: "Provisioning / Onboarding" },
+        { id: "firmware", label: "Firmware Updates" },
+      ]},
+      { title: "Operations & Automation", items: [
+        { id: "jobs", label: "Jobs / Tasks" },
+        { id: "workflows", label: "Workflows" },
+        { id: "schedules", label: "Schedules" },
+      ]},
+      { title: "Security & Access Control", items: [
+        { id: "users", label: "Users (Device & Health)" },
+        { id: "roles", label: "Roles & Permissions" },
+        { id: "certs", label: "Certificates & Keys" },
+        { id: "audit", label: "Audit Logs" },
+      ]},
+      { title: "Connectivity & Integrations", items: [
+        { id: "network", label: "Network Settings" },
+        { id: "integrations", label: "Integrations" },
+        { id: "edge", label: "IoT Edge / Gateways" },
+      ]},
+      { title: "Application Configuration", items: [
+        { id: "settings", label: "App Settings" },
+        { id: "data", label: "Data Management" },
+        { id: "features", label: "Feature Toggles" },
+        { id: "health", label: "System Health" },
+      ]},
+      { title: "Maintenance & Support", items: [
+        { id: "diagnostics", label: "Diagnostics" },
+        { id: "logs", label: "Logs" },
+        { id: "support", label: "Support Tools" },
+        { id: "docs", label: "Documentation" },
+      ]},
+    ];
+
+    let active = 'dashboard';
+    async function api(path, opts) {
+      const r = await fetch(path, opts);
+      if (r.status === 401) { location.href = '/admin/login'; throw new Error('Unauthorized'); }
+      return r.json();
+    }
+    async function logout() {
+      await fetch('/api/admin/auth/logout', { method: 'POST' });
+      location.href = '/admin/login';
+    }
+    const badge = (s) => s === 'normal' || s === 'active' ? 'ok' : s === 'warning' ? 'warn' : s === 'critical' ? 'danger' : 'water';
+
+    function drawSidebar() {
+      document.getElementById('sidebar').innerHTML =
+        `<div class="brand"><div class="logo">💧</div><div><strong style="font-size:14px">AquaControl</strong><div style="font-size:9px;letter-spacing:.2em;color:var(--amber);text-transform:uppercase;font-weight:700">IoT Admin Console</div></div></div>` +
+        GROUPS.map(g => `<div><div class="group-title">${g.title}</div>` +
+          g.items.map(i => `<button class="nav-btn ${i.id === active ? 'active' : ''}" onclick="openTab('${i.id}','${i.label}')">${i.label}</button>`).join('') + `</div>`).join('');
+    }
+
+    async function openTab(id, label) {
+      active = id;
+      document.getElementById('title').textContent = label || 'Dashboard';
+      drawSidebar();
+      const view = document.getElementById('view');
+      view.innerHTML = `<div class="card hint">Loading live data from Cloudflare D1…</div>`;
+
+      if (id === 'dashboard') {
+        const d = await api('/api/admin/dashboard');
+        document.getElementById('who').textContent = d.user?.email || '';
+        const s = d.stats;
+        view.innerHTML = `
+          <div class="kpis">
+            <div class="card"><div class="label">Customers</div><div class="val">${s.totalUsers}</div><div class="hint">Stored in D1</div></div>
+            <div class="card"><div class="label">Total Devices</div><div class="val">${s.totalDevices}</div><div class="hint">${s.onlineDevices} online</div></div>
+            <div class="card"><div class="label">Active Pumps</div><div class="val" style="color:var(--amber-hi)">${s.activePumps}</div><div class="hint">${s.subOffline} subnode offline</div></div>
+            <div class="card"><div class="label">Open Alerts</div><div class="val" style="color:${s.openAlerts ? 'var(--danger)' : 'var(--ok)'}">${s.openAlerts}</div><div class="hint">${(s.totalCapacityL / 1000).toFixed(1)}k L capacity</div></div>
+          </div>
+          <div class="card">
+            <div class="label" style="margin-bottom:8px">Quick Actions (Real D1 Writes)</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn" onclick="openTab('users','Users (Device & Health)')">+ Add Customer</button>
+              <button class="btn" onclick="openTab('devices','Devices')">+ Register Device</button>
+              <button class="btn-ghost" onclick="openTab('audit','Audit Logs')">View Security Audit Logs</button>
+            </div>
+          </div>`;
+      } else if (id === 'users') {
+        const data = await api('/api/admin/users');
+        const rows = data.users || [];
+        view.innerHTML = `
+          <div class="card">
+            <div class="label" style="margin-bottom:10px">Add Customer to Cloudflare D1</div>
+            <form onsubmit="addCustomer(event)" class="form-row">
+              <input id="c-name" required placeholder="Full Name" />
+              <input id="c-email" type="email" placeholder="Email" />
+              <input id="c-phone" placeholder="Mobile" />
+              <button class="btn" type="submit">Add Customer</button>
+            </form>
+          </div>
+          ${rows.length === 0 ? `<div class="card hint">No customers yet in D1. Add your first customer above.</div>` :
+            rows.map(u => `
+              <div class="user-card">
+                <button class="user-head" onclick="this.nextElementSibling.classList.toggle('hidden')">
+                  <div><strong>${u.full_name}</strong> <span class="badge ${badge(u.overallHealth)}">${u.overallHealth.toUpperCase()}</span><div class="hint mono">${u.email || '—'} · ${u.mobile_number || '—'}</div></div>
+                  <span class="badge">${u.devices.length} device(s)</span>
+                </button>
+                <div class="user-body">
+                  ${u.devices.length === 0 ? `<div class="hint">No devices linked yet.</div>` : `
+                    <table><thead><tr><th>Device ID</th><th>Tank</th><th>Level</th><th>TDS</th><th>Pump</th><th>Health</th></tr></thead>
+                    <tbody>${u.devices.map(d => `<tr><td class="mono" style="color:var(--amber-hi)">${d.hardware_id}</td><td>${d.tank_name}</td><td class="mono">${d.water_level_pct}%</td><td class="mono" style="color:var(--water)">${d.tds_ppm} ppm</td><td>${d.pump_state}</td><td><span class="badge ${badge(d.health_status)}">${d.health_status.toUpperCase()}</span></td></tr>`).join('')}</tbody></table>`}
+                </div>
+              </div>`).join('')}`;
+      } else if (id === 'devices' || id === 'provisioning') {
+        const [devRes, uRes] = await Promise.all([api('/api/admin/devices'), api('/api/admin/users')]);
+        const devs = devRes.devices || [];
+        const customers = uRes.users || [];
+        view.innerHTML = `
+          <div class="card">
+            <div class="label" style="margin-bottom:10px">Register ESP32 Device in D1</div>
+            <form onsubmit="addDevice(event)" class="form-row">
+              <input id="d-hw" required placeholder="Hardware ID (AQC-MAIN-0001)" />
+              <input id="d-name" required placeholder="Controller Name" />
+              <input id="d-tank" placeholder="Tank Name" value="Overhead Tank" />
+              <select id="d-cust"><option value="">Unassigned</option>${customers.map(c => `<option value="${c.id}">${c.full_name}</option>`).join('')}</select>
+              <button class="btn" type="submit">Register</button>
+            </form>
+          </div>
+          <div class="card">
+            <table><thead><tr><th>Device ID</th><th>Owner</th><th>Tank</th><th>Main/Sub</th><th>Level</th><th>TDS</th><th>Health</th></tr></thead>
+            <tbody>${devs.length === 0 ? `<tr><td colspan="7" class="hint">No devices registered yet.</td></tr>` :
+              devs.map(d => `<tr><td class="mono" style="color:var(--amber-hi)">${d.hardware_id}</td><td>${d.customer_name || 'Unassigned'}</td><td>${d.tank_name}</td><td><span class="badge ${d.main_online ? 'ok':'danger'}">M</span> <span class="badge ${d.sub_online ? 'ok':'warn'}">S</span></td><td class="mono">${d.water_level_pct}%</td><td class="mono" style="color:var(--water)">${d.tds_ppm} ppm</td><td><span class="badge ${badge(d.health_status)}">${d.health_status.toUpperCase()}</span></td></tr>`).join('')}</tbody></table>
+          </div>`;
+      } else if (id === 'telemetry') {
+        const d = await api('/api/admin/telemetry');
+        const rows = d.telemetry || [];
+        view.innerHTML = `<div class="card"><table><thead><tr><th>Timestamp</th><th>Device</th><th>Tank</th><th>Level</th><th>Volume</th><th>TDS</th><th>Pump</th></tr></thead>
+          <tbody>${rows.length === 0 ? `<tr><td colspan="7" class="hint">No telemetry ingested yet. POST readings to <code>/api/ingest</code> with your <code>INGEST_API_KEY</code> secret.</td></tr>` :
+            rows.map(r => `<tr><td class="mono hint">${r.recorded_at}</td><td class="mono" style="color:var(--amber-hi)">${r.hardware_id}</td><td>${r.tank_name}</td><td class="mono">${r.water_level_pct}%</td><td class="mono">${r.water_volume_l} L</td><td class="mono" style="color:var(--water)">${r.tds_ppm} ppm</td><td>${r.pump_running ? 'ON' : 'OFF'}</td></tr>`).join('')}</tbody></table></div>`;
+      } else if (id === 'alerts') {
+        const d = await api('/api/admin/alerts');
+        view.innerHTML = `<div class="card"><table><thead><tr><th>Time</th><th>Severity</th><th>Title</th><th>Message</th></tr></thead>
+          <tbody>${(d.alerts || []).length === 0 ? `<tr><td colspan="4" class="hint">No alerts recorded.</td></tr>` :
+            d.alerts.map(a => `<tr><td class="mono hint">${a.created_at}</td><td><span class="badge ${a.severity === 'critical' ? 'danger' : 'warn'}">${a.severity}</span></td><td>${a.title}</td><td>${a.message}</td></tr>`).join('')}</tbody></table></div>`;
+      } else if (id === 'audit' || id === 'logs') {
+        const d = await api('/api/admin/audit-logs');
+        view.innerHTML = `<div class="card"><table><thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+          <tbody>${(d.logs || []).map(l => `<tr><td class="mono hint">${l.created_at}</td><td class="mono">${l.actor_email || 'system'}</td><td class="mono" style="color:var(--amber-hi)">${l.action}</td><td class="mono">${l.target || ''}</td><td>${l.details || ''}</td></tr>`).join('')}</tbody></table></div>`;
+      } else if (id === 'firmware') {
+        const d = await api('/api/admin/firmware');
+        view.innerHTML = `<div class="card"><table><thead><tr><th>Node</th><th>Version</th><th>Channel</th><th>SHA-256</th><th>Notes</th></tr></thead>
+          <tbody>${(d.releases || []).length === 0 ? `<tr><td colspan="5" class="hint">No firmware releases published in D1 yet.</td></tr>` :
+            d.releases.map(r => `<tr><td class="mono">${r.node_type}</td><td class="mono">${r.version}</td><td>${r.channel}</td><td class="mono hint">${r.sha256_checksum.slice(0,12)}…</td><td>${r.changelog || ''}</td></tr>`).join('')}</tbody></table></div>`;
+      } else {
+        view.innerHTML = `<div class="card"><div class="label">${label}</div><h3 style="margin:8px 0">Connected to Cloudflare D1</h3><p class="hint">This panel is authenticated with Google Authenticator 2FA + D1 session tokens. Full local Docker/Next.js module implementation is also available under <code>apps/web/src/app/admin/</code>.</p></div>`;
+      }
+    }
+
+    async function addCustomer(e) {
+      e.preventDefault();
+      await api('/api/admin/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName: document.getElementById('c-name').value, email: document.getElementById('c-email').value, mobileNumber: document.getElementById('c-phone').value }) });
+      openTab('users', 'Users (Device & Health)');
+    }
+    async function addDevice(e) {
+      e.preventDefault();
+      await api('/api/admin/devices', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hardwareId: document.getElementById('d-hw').value, name: document.getElementById('d-name').value, tankName: document.getElementById('d-tank').value, customerId: document.getElementById('d-cust').value }) });
+      openTab('devices', 'Devices');
+    }
+
+    openTab('dashboard', 'Dashboard');
+  </script>
+</body>
+</html>
