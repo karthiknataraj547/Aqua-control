@@ -1,0 +1,285 @@
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import '../config/app_config.dart';
+import '../models/models.dart';
+
+class ApiService {
+  static const _tokenKey = 'aqc_session_token';
+  final _storage = const FlutterSecureStorage();
+  String? _token;
+
+  Future<void> loadToken() async {
+    _token = await _storage.read(key: _tokenKey);
+  }
+
+  Future<void> saveToken(String token) async {
+    _token = token;
+    await _storage.write(key: _tokenKey, value: token);
+  }
+
+  Future<void> clearToken() async {
+    _token = null;
+    await _storage.delete(key: _tokenKey);
+  }
+
+  String? get token => _token;
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        if (_token != null) 'Authorization': 'Bearer $_token',
+      };
+
+  Future<List<TankDeviceModel>> fetchDevices() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/devices'),
+      headers: _headers,
+    );
+    if (res.statusCode != 200) throw Exception('Failed to load devices (${res.statusCode})');
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['devices'] as List? ?? []);
+    return list.map((e) => TankDeviceModel.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> sendPumpCommand({
+    required String deviceId,
+    required String commandType,
+    Map<String, dynamic>? payload,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/devices/$deviceId/commands'),
+      headers: _headers,
+      body: jsonEncode({
+        'commandType': commandType,
+        if (payload != null) 'payload': payload,
+      }),
+    );
+    if (res.statusCode >= 400) {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(body['error'] ?? 'Command rejected');
+    }
+  }
+
+  Future<Map<String, dynamic>> decommissionDevice({
+    required String deviceId,
+    required String confirmHardwareId,
+    required bool factoryReset,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/devices/$deviceId/decommission'),
+      headers: _headers,
+      body: jsonEncode({
+        'confirmHardwareId': confirmHardwareId,
+        'factoryReset': factoryReset,
+      }),
+    );
+    if (res.statusCode >= 400) {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(body['error'] ?? 'Failed to remove device');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<List<TelemetryPoint>> fetchTelemetry({
+    required String tankId,
+    required String range,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final params = <String, String>{
+      'tankId': tankId,
+      'range': range,
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
+    };
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/telemetry').replace(queryParameters: params);
+    final res = await http.get(uri, headers: _headers);
+    if (res.statusCode != 200) throw Exception('Telemetry unavailable');
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final pts = (data['points'] as List? ?? []);
+    return pts.map((e) => TelemetryPoint.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> saveAutomationRule(Map<String, dynamic> rule) async {
+    final res = await http.put(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/automation'),
+      headers: _headers,
+      body: jsonEncode(rule),
+    );
+    if (res.statusCode >= 400) {
+      throw Exception('Invalid automation settings');
+    }
+  }
+
+  Future<String> createTicket({
+    String? deviceId,
+    required String category,
+    required String subject,
+    required String description,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/tickets'),
+      headers: _headers,
+      body: jsonEncode({
+        if (deviceId != null) 'deviceId': deviceId,
+        'category': category,
+        'subject': subject,
+        'description': description,
+      }),
+    );
+    if (res.statusCode >= 400) throw Exception('Failed to submit ticket');
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (data['ticket']['ticket_number'] ?? '').toString();
+  }
+
+  Future<AppVersionInfo> checkAppVersion({required String platform}) async {
+    final uri = Uri.parse(
+      '${AppConfig.apiBaseUrl}/api/app-version?platform=$platform&currentVersion=${AppConfig.appVersion}',
+    );
+    final res = await http.get(uri, headers: _headers);
+    if (res.statusCode != 200) throw Exception('Version check failed');
+    return AppVersionInfo.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<void> requestOtp(String mobileNumber) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/otp/request'),
+      headers: _headers,
+      body: jsonEncode({'mobileNumber': mobileNumber, 'purpose': 'login'}),
+    );
+    if (res.statusCode >= 400) {
+      throw Exception('Failed to send OTP (${res.statusCode})');
+    }
+  }
+
+  Future<String> verifyOtp({
+    required String mobileNumber,
+    required String code,
+    String? fullName,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/otp/verify'),
+      headers: _headers,
+      body: jsonEncode({
+        'mobileNumber': mobileNumber,
+        'code': code,
+        if (fullName != null && fullName.isNotEmpty) 'fullName': fullName,
+        'purpose': 'login',
+      }),
+    );
+    if (res.statusCode >= 400) {
+      throw Exception('Invalid or expired OTP');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final token = data['token'].toString();
+    await saveToken(token);
+    return token;
+  }
+
+  Future<String> loginWithEmail({
+    required String email,
+    required String password,
+    bool register = false,
+    String? fullName,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/login'),
+      headers: _headers,
+      body: jsonEncode({
+        'mode': register ? 'register' : 'login',
+        'email': email,
+        'password': password,
+        if (register && fullName != null && fullName.isNotEmpty) 'fullName': fullName,
+      }),
+    );
+    if (res.statusCode >= 400) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(data['error'] ?? 'Authentication failed');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final token = data['token'].toString();
+    await saveToken(token);
+    return token;
+  }
+
+  Future<String> signInWithGoogleIdToken(String idToken) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/google'),
+      headers: _headers,
+      body: jsonEncode({'idToken': idToken}),
+    );
+    if (res.statusCode >= 400) {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(body['error'] ?? 'Google authentication failed');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final token = data['token'].toString();
+    await saveToken(token);
+    return token;
+  }
+
+  Future<String> ensureDefaultProperty(String name) async {
+    final listRes = await http.get(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/properties'),
+      headers: _headers,
+    );
+    if (listRes.statusCode == 200) {
+      final body = jsonDecode(listRes.body) as Map<String, dynamic>;
+      final props = body['properties'] as List? ?? [];
+      if (props.isNotEmpty) return props.first['id'].toString();
+    }
+    final createRes = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/properties'),
+      headers: _headers,
+      body: jsonEncode({'name': name}),
+    );
+    if (createRes.statusCode >= 400) throw Exception('Failed to create property');
+    final created = jsonDecode(createRes.body) as Map<String, dynamic>;
+    return created['property']['id'].toString();
+  }
+
+  Future<Map<String, dynamic>> provisionDevice({
+    required String hardwareId,
+    required String macAddress,
+    required String popCode,
+    required String propertyId,
+    required String name,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/devices/provision'),
+      headers: _headers,
+      body: jsonEncode({
+        'hardwareId': hardwareId,
+        'macAddress': macAddress,
+        'popCode': popCode,
+        'propertyId': propertyId,
+        'name': name,
+      }),
+    );
+    if (res.statusCode >= 400) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(data['error'] ?? 'Provisioning denied');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<void> createTank(Map<String, dynamic> payload) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/tanks'),
+      headers: _headers,
+      body: jsonEncode(payload),
+    );
+    if (res.statusCode >= 400) {
+      throw Exception('Failed to save tank geometry');
+    }
+  }
+
+  Future<void> deleteAccount() async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.apiBaseUrl}/api/users/me'),
+      headers: _headers,
+    );
+    if (res.statusCode >= 400) throw Exception('Failed to delete account');
+    await clearToken();
+  }
+}

@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #141210;
+  --bg-elevated: #211d19;
+  --bg-panel: #1b1815;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-amber: rgba(245, 180, 97, 0.38);
+  --accent-amber: #f5b461;
+  --accent-amber-bright: #ffb85c;
+  --text-primary: #f7f5f2;
+  --text-secondary: #a39e96;
+  --text-muted: #7a736b;
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 65% 45% at 85% -10%, rgba(245, 180, 97, 0.08), transparent 60%),
+    radial-gradient(ellipse 50% 40% at 15% 110%, rgba(56, 189, 248, 0.04), transparent 60%);
+  min-height: 100vh;
+}
+
+.aqua-card {
+  background: linear-gradient(160deg, rgba(38, 34, 30, 0.88), rgba(24, 21, 18, 0.94));
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.25rem;
+  backdrop-filter: blur(12px);
+}
+
+.aqua-card-active {
+  background: linear-gradient(160deg, rgba(46, 38, 28, 0.92), rgba(26, 22, 18, 0.96));
+  border: 1px solid var(--border-amber);
+  box-shadow: 0 0 28px rgba(245, 180, 97, 0.12);
+}
+
+.aqua-amber-btn {
+  background: linear-gradient(135deg, #ffd08a 0%, #f5b461 55%, #d98d32 100%);
+  color: #141210;
+  box-shadow: 0 0 22px rgba(245, 180, 97, 0.3);
+}
+
+.aqua-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 180, 97, 0.45);
+}

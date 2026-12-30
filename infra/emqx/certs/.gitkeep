@@ -1,0 +1,2 @@
+# Placeholder directory so infra/docker-compose.yml can mount ./emqx/certs
+# Run infra/emqx/generate-dev-certs.sh (Linux/macOS/Git Bash) for local TLS testing.

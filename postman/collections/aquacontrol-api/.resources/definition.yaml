@@ -1,0 +1,11 @@
+$kind: collection
+name: AquaControl API
+description: Git-native Postman v3 contract & smoke test suite for the AquaControl IoT Water Tank platform.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{authToken}}'
+variables:
+  - key: baseUrl
+    value: 'http://localhost:3000'

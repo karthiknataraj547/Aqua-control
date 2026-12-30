@@ -1,0 +1,24 @@
+{$APP_DOMAIN:localhost} {
+	encode gzip zstd
+
+	# Security Headers
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Authenticated WebSocket Gateway
+	@ws path /ws*
+	handle @ws {
+		reverse_proxy ws-gateway:4001
+	}
+
+	# Next.js Backend API + AquaControl Admin Panel
+	handle {
+		reverse_proxy web:3000
+	}
+}

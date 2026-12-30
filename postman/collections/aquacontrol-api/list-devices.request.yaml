@@ -1,0 +1,13 @@
+$kind: http-request
+name: List Devices
+method: GET
+url: '{{baseUrl}}/api/devices'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns devices array for authenticated user', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().devices).to.be.an('array');
+      });

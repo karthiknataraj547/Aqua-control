@@ -1,0 +1,22 @@
+name: Local Dev
+values:
+  - key: baseUrl
+    value: 'http://localhost:3000'
+    enabled: true
+    type: default
+    description: Local Next.js AquaControl API URL
+  - key: authToken
+    value: ''
+    enabled: true
+    type: secret
+    description: Bearer session token captured from OTP or Google login
+  - key: deviceId
+    value: '20000000-0000-4000-8000-000000000001'
+    enabled: true
+    type: default
+    description: Sample seeded device UUID
+  - key: tankId
+    value: '30000000-0000-4000-8000-000000000001'
+    enabled: true
+    type: default
+    description: Sample seeded tank UUID

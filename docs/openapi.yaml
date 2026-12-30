@@ -1,0 +1,218 @@
+openapi: 3.1.0
+info:
+  title: AquaControl IoT Smart Water Tank API
+  version: 1.0.0
+  description: >
+    Multi-tenant REST API for the AquaControl IoT platform supporting multiple
+    properties, tanks, ESP32 Main/Sub nodes, signed pump commands, 365+ day
+    TimescaleDB telemetry, automation rules, alerts, support tickets, and OTA
+    firmware releases.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: https://api.aquacontrol.local
+    description: Production
+security:
+  - bearerAuth: []
+  - cookieAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: aqc_session
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+    CommandRequest:
+      type: object
+      required: [commandType]
+      properties:
+        commandType:
+          type: string
+          enum: [pump_on, pump_off, set_mode, estop, clear_estop, sync_config, ota_update]
+        payload:
+          type: object
+        ttlSeconds:
+          type: integer
+          minimum: 10
+          maximum: 300
+          default: 60
+
+paths:
+  /api/health:
+    get:
+      security: []
+      summary: Service and database health check
+      responses:
+        "200": { description: Healthy }
+        "503": { description: Degraded }
+
+  /api/auth/google:
+    post:
+      security: []
+      summary: Authenticate via Google OAuth ID token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken: { type: string }
+      responses:
+        "200": { description: Authenticated session }
+        "401": { description: Invalid Google token }
+
+  /api/auth/otp/request:
+    post:
+      security: []
+      summary: Request 6-digit Mobile OTP (rate-limited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mobileNumber]
+              properties:
+                mobileNumber: { type: string, example: "+919876543210" }
+                purpose: { type: string, enum: [login, change_mobile, verify_email] }
+      responses:
+        "200": { description: OTP dispatched }
+        "429": { description: Rate limit exceeded }
+
+  /api/auth/otp/verify:
+    post:
+      security: []
+      summary: Verify Mobile OTP and issue session token
+      responses:
+        "200": { description: Authenticated }
+        "401": { description: Invalid OTP }
+
+  /api/auth/me:
+    get:
+      summary: Get current authenticated session user
+      responses:
+        "200": { description: Session user }
+        "401": { description: Unauthorized }
+
+  /api/auth/logout:
+    post:
+      summary: Revoke current session and clear cookie
+      responses:
+        "200": { description: Logged out }
+
+  /api/users/me:
+    patch:
+      summary: Update current user profile
+      responses:
+        "200": { description: Updated profile }
+    delete:
+      summary: Delete account, revoke sessions, and unlink devices
+      responses:
+        "200": { description: Account deleted }
+
+  /api/properties:
+    get: { summary: List user properties, responses: { "200": { description: OK } } }
+    post: { summary: Create property, responses: { "201": { description: Created } } }
+
+  /api/tanks:
+    get: { summary: List user tanks with live health, responses: { "200": { description: OK } } }
+    post: { summary: Create tank with geometry calibration, responses: { "201": { description: Created } } }
+
+  /api/tanks/{id}:
+    get: { summary: Get tank details, responses: { "200": { description: OK }, "404": { description: Not found } } }
+    patch: { summary: Update tank geometry calibration, responses: { "200": { description: Updated } } }
+    delete: { summary: Delete tank, responses: { "200": { description: Deleted } } }
+
+  /api/devices:
+    get: { summary: List user devices with Main/Sub health, responses: { "200": { description: OK } } }
+
+  /api/devices/provision:
+    post:
+      summary: Verify PoP, claim controller, issue unique MQTT & HMAC credentials
+      responses:
+        "200": { description: One-time credentials for encrypted BLE transfer }
+        "403": { description: Invalid PoP }
+        "409": { description: Already claimed }
+
+  /api/devices/{id}:
+    get: { summary: Get single device live diagnostics, responses: { "200": { description: OK } } }
+
+  /api/devices/{id}/commands:
+    post:
+      summary: Send HMAC-SHA256 signed command to ESP32 Main Node
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommandRequest" }
+      responses:
+        "202": { description: Sent or queued }
+        "409": { description: Blocked by safety interlock (E-STOP / subnode offline) }
+
+  /api/devices/{id}/decommission:
+    post:
+      summary: Immediately revoke MQTT access and queue signed decommission/factory reset
+      responses:
+        "200": { description: Revoked and unlinked }
+
+  /api/telemetry:
+    get:
+      summary: Query 365+ day TimescaleDB telemetry (1h, 6h, 24h, 7d, 30d, 3m, 6m, 1y, or custom range)
+      parameters:
+        - name: tankId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: range
+          in: query
+          schema: { type: string, enum: [1h, 6h, 24h, 7d, 30d, 3m, 6m, 1y] }
+      responses:
+        "200": { description: Bucketed telemetry points }
+
+  /api/automation:
+    get: { summary: Get tank automation rules, responses: { "200": { description: OK } } }
+    put: { summary: Update and sync automation thresholds to Main Node, responses: { "200": { description: Synced } } }
+
+  /api/alerts:
+    get: { summary: List device/safety alerts, responses: { "200": { description: OK } } }
+    patch: { summary: Acknowledge or resolve alert, responses: { "200": { description: Updated } } }
+
+  /api/tickets:
+    get: { summary: List support tickets, responses: { "200": { description: OK } } }
+    post: { summary: Submit new support ticket, responses: { "201": { description: Created } } }
+
+  /api/tickets/{id}:
+    patch: { summary: Update ticket status, assignment, or comments, responses: { "200": { description: Updated } } }
+
+  /api/tickets/{id}/attachments:
+    post: { summary: Register validated ticket attachment metadata (<= 25MB), responses: { "201": { description: Created } } }
+
+  /api/app-version:
+    get:
+      security: []
+      summary: Check mobile App Update Engine manifest
+      responses:
+        "200": { description: Version compatibility manifest }
+
+  /api/admin/overview:
+    get: { summary: Admin fleet KPI summary, responses: { "200": { description: OK }, "403": { description: Forbidden } } }
+  /api/admin/users:
+    get: { summary: Search users (admin/support), responses: { "200": { description: OK } } }
+    patch: { summary: Suspend or reactivate user (admin), responses: { "200": { description: Updated } } }
+  /api/admin/devices:
+    get: { summary: Fleet device registry, responses: { "200": { description: OK } } }
+  /api/admin/firmware:
+    get: { summary: List OTA firmware releases, responses: { "200": { description: OK } } }
+    post: { summary: Publish signed OTA firmware release (admin), responses: { "201": { description: Published } } }
+  /api/admin/audit-logs:
+    get: { summary: Immutable admin & security audit trail, responses: { "200": { description: OK } } }

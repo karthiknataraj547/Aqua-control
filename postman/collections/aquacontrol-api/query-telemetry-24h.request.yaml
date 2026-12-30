@@ -1,0 +1,20 @@
+$kind: http-request
+name: Query Telemetry 24h
+method: GET
+url: '{{baseUrl}}/api/telemetry?tankId={{tankId}}&range=24h'
+order: 5000
+queryParams:
+  - key: tankId
+    value: '{{tankId}}'
+  - key: range
+    value: 24h
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns bucketed telemetry series', () => {
+        pm.response.to.have.status(200);
+        const json = pm.response.json();
+        pm.expect(json.range).to.eql('24h');
+        pm.expect(json.points).to.be.an('array');
+      });

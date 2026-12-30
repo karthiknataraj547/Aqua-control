@@ -1,0 +1,22 @@
+$kind: http-request
+name: Check App Update Engine
+method: GET
+url: '{{baseUrl}}/api/app-version?platform=android&currentVersion=1.3.0'
+order: 7000
+auth:
+  type: noauth
+queryParams:
+  - key: platform
+    value: android
+  - key: currentVersion
+    value: '1.3.0'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns app version manifest', () => {
+        pm.response.to.have.status(200);
+        const json = pm.response.json();
+        pm.expect(json.latestVersion).to.be.a('string');
+        pm.expect(json.updateAvailable).to.be.a('boolean');
+      });

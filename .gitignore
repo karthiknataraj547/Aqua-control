@@ -1,0 +1,50 @@
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.jks
+*.keystore
+infra/emqx/certs/*
+!infra/emqx/certs/.gitkeep
+
+# Databases & User Data (NEVER commit live or seeded user databases)
+*.db
+*.sqlite
+*.sqlite3
+pgdata/
+aquacontrol-data/
+infra/postgres/init/004_seed.sql
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+# Flutter / Dart / Android builds
+apps/mobile/.dart_tool/
+apps/mobile/.flutter-plugins*
+apps/mobile/.packages
+apps/mobile/build/
+apps/mobile/ios/Pods/
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+*.apk
+*.aab
+
+# PlatformIO / ESP32
+firmware/**/.pio/
+firmware/**/.vscode/
+firmware/**/sdkconfig
+firmware/**/include/secrets.h
+
+# IDE / OS / Logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

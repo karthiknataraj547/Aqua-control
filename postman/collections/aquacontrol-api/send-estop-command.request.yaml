@@ -1,0 +1,28 @@
+$kind: http-request
+name: Send Emergency Stop Command
+method: POST
+url: '{{baseUrl}}/api/devices/:id/commands'
+order: 4000
+pathVariables:
+  - key: id
+    value: '{{deviceId}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "commandType": "estop",
+      "ttlSeconds": 60
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('command signed and queued or sent', () => {
+        pm.response.to.have.status(202);
+        const json = pm.response.json();
+        pm.expect(json.commandId).to.be.a('string');
+        pm.expect(['sent', 'queued']).to.include(json.status);
+      });

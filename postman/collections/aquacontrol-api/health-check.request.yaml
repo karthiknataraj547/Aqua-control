@@ -1,0 +1,17 @@
+$kind: http-request
+name: Health Check
+method: GET
+url: '{{baseUrl}}/api/health'
+order: 1000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('responds with JSON status', () => {
+        pm.expect([200, 503]).to.include(pm.response.code);
+        const body = pm.response.json();
+        pm.expect(body.service).to.eql('aquacontrol-api');
+        pm.expect(['ok', 'degraded']).to.include(body.status);
+      });

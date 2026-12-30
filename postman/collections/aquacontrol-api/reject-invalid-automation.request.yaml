@@ -1,0 +1,26 @@
+$kind: http-request
+name: Reject Invalid Automation Thresholds
+method: PUT
+url: '{{baseUrl}}/api/automation'
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "tankId": "{{tankId}}",
+      "enabled": true,
+      "startBelowPct": 85,
+      "stopAtPct": 80,
+      "maxPumpRuntimeMin": 45,
+      "minRestTimeMin": 15
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('server rejects start >= stop threshold configuration', () => {
+        pm.response.to.have.status(400);
+      });

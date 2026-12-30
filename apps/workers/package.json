@@ -1,0 +1,24 @@
+{
+  "name": "@aquacontrol/workers",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev:ingestor": "tsx src/mqtt-ingestor.ts",
+    "dev:ws": "tsx src/ws-gateway.ts",
+    "dev:alerts": "tsx src/alert-engine.ts"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.3",
+    "pg": "^8.13.1",
+    "redis": "^4.7.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "@types/pg": "^8.11.10",
+    "@types/ws": "^8.5.14",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
