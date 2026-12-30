@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AquaControl Admin Login · Google Authenticator</title>
+  <script src="/qr.js"></script>
   <style>
     :root {
       --bg: #141210;
@@ -56,6 +57,12 @@
       background: rgba(255,255,255,0.05); color: var(--amber-hi); border: 1px solid rgba(245,180,97,0.35);
       padding: 8px 14px; border-radius: 10px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
+    .qr-wrap {
+      display: flex; justify-content: center; padding: 14px; border-radius: 16px;
+      background: #ffffff; width: fit-content; margin: 12px auto;
+      box-shadow: 0 0 28px rgba(245, 180, 97, 0.2);
+    }
+    .qr-wrap svg { display: block; width: 200px; height: 200px; }
     .secret-box {
       padding: 14px; border-radius: 16px; background: rgba(0,0,0,0.3);
       border: 1px solid rgba(245, 180, 97, 0.3); margin: 14px 0;
@@ -96,11 +103,12 @@
       </div>
 
       <div id="setup-step2" class="hidden">
-        <p style="font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.5">
-          Open <strong>Google Authenticator</strong> on your phone → tap <strong>+</strong> → choose <strong>Enter a setup key</strong> → select <strong>Time based</strong>:
+        <p style="font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.5;text-align:center">
+          Open <strong>Google Authenticator</strong> on your phone → tap <strong>+</strong> → <strong>Scan a QR code</strong>:
         </p>
+        <div id="qr-container" class="qr-wrap" aria-label="Google Authenticator QR Code"></div>
         <div class="secret-box">
-          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)">Setup Key (kept private, never sent to 3rd parties)</div>
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)">Or enter setup key manually (100% offline, never sent to 3rd parties)</div>
           <div class="secret-key" id="s-secret"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn-ghost" id="copy-key">Copy Setup Key</button>
@@ -152,6 +160,12 @@
       pendingSecret = data.secret;
       document.getElementById('s-secret').textContent = data.secret.match(/.{1,4}/g).join(' ');
       document.getElementById('otpauth-link').href = data.otpauthUri;
+      if (typeof qrcode === 'function') {
+        const qr = qrcode(0, 'M');
+        qr.addData(data.otpauthUri);
+        qr.make();
+        document.getElementById('qr-container').innerHTML = qr.createSvgTag(4, 2);
+      }
       document.getElementById('setup-step1').classList.add('hidden');
       document.getElementById('setup-step2').classList.remove('hidden');
     };

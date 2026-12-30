@@ -519,6 +519,41 @@ export default {
           return json({ logs: rows.results });
         }
 
+        // Re-pair / rotate Google Authenticator 2FA QR code (requires current password)
+        if (pathname === "/api/admin/auth/2fa/begin" && method === "POST") {
+          const body = (await req.json().catch(() => ({}))) as { currentPassword?: string };
+          const admin = await env.DB.prepare(
+            `SELECT id, email, password_hash FROM admin_users WHERE id = ?`
+          )
+            .bind(session.id)
+            .first<{ id: string; email: string; password_hash: string }>();
+          if (!admin || !(await verifyPassword(body.currentPassword ?? "", admin.password_hash))) {
+            return json({ error: "Current password is incorrect." }, 401);
+          }
+          const secret = generateBase32Secret(20);
+          const otpauthUri = buildOtpAuthUri(admin.email, secret, "AquaControl Admin");
+          return json({ email: admin.email, secret, otpauthUri });
+        }
+
+        if (pathname === "/api/admin/auth/2fa/confirm" && method === "POST") {
+          const body = (await req.json().catch(() => ({}))) as {
+            totpSecret?: string;
+            totpCode?: string;
+          };
+          const totpSecret = (body.totpSecret ?? "").trim().toUpperCase();
+          const totpCode = (body.totpCode ?? "").trim();
+          if (totpSecret.length < 16 || !(await verifyTotp(totpSecret, totpCode, 1))) {
+            return json({ error: "Invalid 6-digit code from Google Authenticator." }, 401);
+          }
+          await env.DB.prepare(
+            `UPDATE admin_users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?`
+          )
+            .bind(totpSecret, session.id)
+            .run();
+          await writeAudit(env, session.email, "admin.2fa_rotated", session.email, "Google Authenticator QR re-paired");
+          return json({ ok: true });
+        }
+
         return json({ error: "Not found" }, 404);
       }
 

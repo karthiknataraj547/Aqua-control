@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AquaControl — IoT Admin Console</title>
+  <script src="/qr.js"></script>
   <style>
     :root {
       --bg: #141210; --card: rgba(34,30,26,.92); --border: rgba(255,255,255,.08);
@@ -216,6 +217,26 @@
         const d = await api('/api/admin/audit-logs');
         view.innerHTML = `<div class="card"><table><thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
           <tbody>${(d.logs || []).map(l => `<tr><td class="mono hint">${l.created_at}</td><td class="mono">${l.actor_email || 'system'}</td><td class="mono" style="color:var(--amber-hi)">${l.action}</td><td class="mono">${l.target || ''}</td><td>${l.details || ''}</td></tr>`).join('')}</tbody></table></div>`;
+      } else if (id === 'certs') {
+        view.innerHTML = `
+          <div class="card">
+            <div class="label">Two-Factor Authentication (Google Authenticator QR)</div>
+            <h3 style="margin:8px 0">Re-pair or Rotate Authenticator Device</h3>
+            <p class="hint" style="margin:0 0 12px">Generates a fresh offline QR code directly in your browser (your 2FA secret is never sent to any external QR service).</p>
+            <form onsubmit="begin2faRotate(event)" class="form-row" style="max-width:460px">
+              <input id="cur-pass-2fa" type="password" required placeholder="Enter current admin password" />
+              <button class="btn" type="submit">Generate New QR Code</button>
+            </form>
+            <div id="twofa-err" class="hint" style="color:var(--danger);margin-top:8px"></div>
+            <div id="twofa-qr-panel" class="hidden" style="margin-top:16px">
+              <div id="admin-qr-box" style="background:#fff;padding:12px;border-radius:14px;width:fit-content;margin-bottom:10px"></div>
+              <div class="mono hint" id="admin-qr-secret" style="color:var(--amber-hi);margin-bottom:10px"></div>
+              <form onsubmit="confirm2faRotate(event)" class="form-row" style="max-width:420px">
+                <input id="new-totp-code" required maxlength="6" placeholder="6-digit code from Authenticator" />
+                <button class="btn" type="submit">Verify &amp; Save New 2FA</button>
+              </form>
+            </div>
+          </div>`;
       } else if (id === 'firmware') {
         const d = await api('/api/admin/firmware');
         view.innerHTML = `<div class="card"><table><thead><tr><th>Node</th><th>Version</th><th>Channel</th><th>SHA-256</th><th>Notes</th></tr></thead>
@@ -237,6 +258,36 @@
       await api('/api/admin/devices', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hardwareId: document.getElementById('d-hw').value, name: document.getElementById('d-name').value, tankName: document.getElementById('d-tank').value, customerId: document.getElementById('d-cust').value }) });
       openTab('devices', 'Devices');
+    }
+
+    let rotatingSecret = '';
+    async function begin2faRotate(e) {
+      e.preventDefault();
+      document.getElementById('twofa-err').textContent = '';
+      const r = await fetch('/api/admin/auth/2fa/begin', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword: document.getElementById('cur-pass-2fa').value })
+      });
+      const d = await r.json();
+      if (!r.ok) { document.getElementById('twofa-err').textContent = d.error || 'Failed'; return; }
+      rotatingSecret = d.secret;
+      const qr = qrcode(0, 'M');
+      qr.addData(d.otpauthUri);
+      qr.make();
+      document.getElementById('admin-qr-box').innerHTML = qr.createSvgTag(4, 2);
+      document.getElementById('admin-qr-secret').textContent = 'Manual key: ' + d.secret.match(/.{1,4}/g).join(' ');
+      document.getElementById('twofa-qr-panel').classList.remove('hidden');
+    }
+    async function confirm2faRotate(e) {
+      e.preventDefault();
+      document.getElementById('twofa-err').textContent = '';
+      const r = await fetch('/api/admin/auth/2fa/confirm', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ totpSecret: rotatingSecret, totpCode: document.getElementById('new-totp-code').value.trim() })
+      });
+      const d = await r.json();
+      if (!r.ok) { document.getElementById('twofa-err').textContent = d.error || 'Invalid code'; return; }
+      document.getElementById('twofa-qr-panel').innerHTML = '<div class="badge ok">✓ Google Authenticator QR updated successfully!</div>';
     }
 
     openTab('dashboard', 'Dashboard');
