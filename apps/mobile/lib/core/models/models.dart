@@ -193,31 +193,40 @@ class TelemetryPoint {
 class AppVersionInfo {
   final String currentVersion;
   final String latestVersion;
+  final int buildNumber;
   final String minSupportedVersion;
   final bool updateAvailable;
   final bool mandatoryUpdate;
   final String changelog;
   final String storeUrl;
+  final String? sha256Checksum;
+  final int sizeBytes;
 
   const AppVersionInfo({
     required this.currentVersion,
     required this.latestVersion,
+    this.buildNumber = 15,
     required this.minSupportedVersion,
     required this.updateAvailable,
     required this.mandatoryUpdate,
     required this.changelog,
     required this.storeUrl,
+    this.sha256Checksum,
+    this.sizeBytes = 0,
   });
 
   factory AppVersionInfo.fromJson(Map<String, dynamic> j) {
     return AppVersionInfo(
-      currentVersion: (j['currentVersion'] ?? '1.4.0').toString(),
-      latestVersion: (j['latestVersion'] ?? '1.4.0').toString(),
-      minSupportedVersion: (j['minSupportedVersion'] ?? '1.2.0').toString(),
+      currentVersion: (j['currentVersion'] ?? '1.5.0').toString(),
+      latestVersion: (j['latestVersion'] ?? '1.5.0').toString(),
+      buildNumber: TankDeviceModel._toInt(j['buildNumber'], 15),
+      minSupportedVersion: (j['minSupportedVersion'] ?? '1.5.0').toString(),
       updateAvailable: j['updateAvailable'] == true,
       mandatoryUpdate: j['mandatoryUpdate'] == true,
       changelog: (j['changelog'] ?? '').toString(),
       storeUrl: (j['storeUrl'] ?? '').toString(),
+      sha256Checksum: j['sha256Checksum']?.toString(),
+      sizeBytes: TankDeviceModel._toInt(j['sizeBytes'], 0),
     );
   }
 }

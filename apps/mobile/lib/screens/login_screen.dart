@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../core/config/app_config.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
 
@@ -205,7 +206,12 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      final googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+      final googleSignIn = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: AppConfig.googleServerClientId.isNotEmpty
+            ? AppConfig.googleServerClientId
+            : null,
+      );
       final account = await googleSignIn.signIn();
       if (account == null) {
         setState(() => _busy = false);
@@ -214,7 +220,9 @@ class _LoginScreenState extends State<LoginScreen> {
       final auth = await account.authentication;
       final idToken = auth.idToken;
       if (idToken == null || idToken.isEmpty) {
-        throw Exception('Google ID token unavailable. Verify OAuth configuration.');
+        throw Exception(
+          'Google ID token missing. Pass --dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id> and register Android SHA-1 in Google Cloud Console.',
+        );
       }
       await widget.controller.api.signInWithGoogleIdToken(idToken);
       await widget.controller.initialize();

@@ -99,6 +99,7 @@
       ]},
       { title: "Application Configuration", items: [
         { id: "settings", label: "App Settings" },
+        { id: "app-updates", label: "App Update Engine" },
         { id: "data", label: "Data Management" },
         { id: "features", label: "Feature Toggles" },
         { id: "health", label: "System Health" },
@@ -237,6 +238,29 @@
               </form>
             </div>
           </div>`;
+      } else if (id === 'app-updates') {
+        const d = await api('/api/admin/app-releases');
+        const rows = d.releases || [];
+        view.innerHTML = `
+          <div class="card">
+            <div class="label" style="margin-bottom:10px">Publish New App Version to Database</div>
+            <form onsubmit="publishAppRelease(event)" class="form-row">
+              <select id="ar-plat"><option value="android">Android</option><option value="ios">iOS</option></select>
+              <input id="ar-ver" required placeholder="Version (e.g. 1.5.0)" />
+              <input id="ar-build" type="number" required placeholder="Build # (e.g. 15)" />
+              <input id="ar-min" placeholder="Min Supported (e.g. 1.5.0)" />
+              <input id="ar-url" required placeholder="APK / Store URL" />
+              <input id="ar-sha" placeholder="SHA-256 Checksum (optional)" />
+              <input id="ar-notes" required placeholder="Changelog notes" />
+              <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)"><input id="ar-del" type="checkbox" checked /> Delete old versions</label>
+              <button class="btn" type="submit">Publish Release</button>
+            </form>
+          </div>
+          <div class="card">
+            <table><thead><tr><th>Platform</th><th>Version</th><th>Build</th><th>Mandatory</th><th>Changelog</th><th>SHA-256</th><th>Action</th></tr></thead>
+            <tbody>${rows.length === 0 ? `<tr><td colspan="7" class="hint">No app releases in D1 yet.</td></tr>` :
+              rows.map(r => `<tr><td class="mono">${r.platform}</td><td class="mono" style="color:var(--amber-hi)">v${r.version}</td><td class="mono">${r.build_number}</td><td>${r.is_mandatory ? '<span class="badge danger">YES</span>' : '<span class="badge ok">NO</span>'}</td><td>${r.changelog}</td><td class="mono hint">${r.sha256_checksum ? r.sha256_checksum.slice(0,12)+'…' : '—'}</td><td><button class="btn-ghost" onclick="deleteAppRelease('${r.id}')">Delete</button></td></tr>`).join('')}</tbody></table>
+          </div>`;
       } else if (id === 'firmware') {
         const d = await api('/api/admin/firmware');
         view.innerHTML = `<div class="card"><table><thead><tr><th>Node</th><th>Version</th><th>Channel</th><th>SHA-256</th><th>Notes</th></tr></thead>
@@ -258,6 +282,29 @@
       await api('/api/admin/devices', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hardwareId: document.getElementById('d-hw').value, name: document.getElementById('d-name').value, tankName: document.getElementById('d-tank').value, customerId: document.getElementById('d-cust').value }) });
       openTab('devices', 'Devices');
+    }
+
+    async function publishAppRelease(e) {
+      e.preventDefault();
+      await api('/api/admin/app-releases', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: document.getElementById('ar-plat').value,
+          version: document.getElementById('ar-ver').value.trim(),
+          buildNumber: Number(document.getElementById('ar-build').value),
+          minSupportedVersion: document.getElementById('ar-min').value.trim(),
+          apkUrl: document.getElementById('ar-url').value.trim(),
+          sha256Checksum: document.getElementById('ar-sha').value.trim() || null,
+          changelog: document.getElementById('ar-notes').value.trim(),
+          deleteOldVersions: document.getElementById('ar-del').checked,
+        })
+      });
+      openTab('app-updates', 'App Update Engine');
+    }
+    async function deleteAppRelease(id) {
+      if (!confirm('Delete this old app version from database?')) return;
+      await api('/api/admin/app-releases/' + encodeURIComponent(id), { method: 'DELETE' });
+      openTab('app-updates', 'App Update Engine');
     }
 
     let rotatingSecret = '';

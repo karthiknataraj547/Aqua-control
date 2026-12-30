@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
+import '../widgets/app_update_dialog.dart';
 import 'dashboard_screen.dart';
 import 'devices_screen.dart';
 import 'telemetry_screen.dart';
@@ -17,6 +19,21 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkAppUpdate());
+  }
+
+  Future<void> _checkAppUpdate() async {
+    try {
+      final info = await widget.controller.api.checkAppVersion(
+        platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+      );
+      if (mounted) await showAppUpdateDialogIfNeeded(context, info);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -28,6 +28,16 @@ export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   INGEST_API_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  }
+  return 0;
 }
 
 const SESSION_COOKIE = "aqc_admin_session";
@@ -93,6 +103,35 @@ async function ensureSchema(db: D1Database): Promise<void> {
   }
   // Safe additive migration for existing D1 tables created before mobile auth
   await db.prepare(`ALTER TABLE customers ADD COLUMN password_hash TEXT`).run().catch(() => undefined);
+  await db.prepare(`ALTER TABLE customers ADD COLUMN google_sub TEXT`).run().catch(() => undefined);
+  await db.prepare(`ALTER TABLE customers ADD COLUMN avatar_url TEXT`).run().catch(() => undefined);
+
+  // App Update Engine releases table
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS app_releases (
+      id TEXT PRIMARY KEY,
+      platform TEXT NOT NULL,
+      version TEXT NOT NULL,
+      build_number INTEGER NOT NULL DEFAULT 1,
+      min_supported_version TEXT NOT NULL,
+      is_mandatory INTEGER NOT NULL DEFAULT 0,
+      changelog TEXT NOT NULL,
+      apk_url TEXT NOT NULL,
+      sha256_checksum TEXT,
+      size_bytes INTEGER DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      published_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(platform, version)
+    )`
+  ).run();
+
+  // Keep only the current release (1.5.0) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 15`).run();
+  await db.prepare(
+    `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
+     VALUES ('rel-android-1.5.0', 'android', '1.5.0', 15, '1.5.0', 0, 'Google Sign-In, App Update Engine, Radio Check -> BLE Scan -> Auto Wi-Fi -> Server Watchdog setup wizard.', 'https://github.com/karthiknataraj547/Aqua-control/releases/latest', 'd8afbd75f506742feb34a387e775606054889bd25995aecac50728ecd740c12a', 52939699, 1)`
+  ).run();
+
   schemaReady = true;
 }
 
@@ -481,16 +520,127 @@ export default {
         return json({ property: { id: "default", name: "Primary Property" } }, 201);
       }
 
-      if (pathname === "/api/app-version" && method === "GET") {
+      // Google OAuth Sign-In for Mobile App (verifies ID token directly with Google)
+      if (pathname === "/api/auth/google" && method === "POST") {
+        const body = (await req.json().catch(() => ({}))) as { idToken?: string };
+        const idToken = (body.idToken ?? "").trim();
+        if (idToken.length < 20) {
+          return json({ error: "Invalid Google ID token." }, 400);
+        }
+
+        const verifyRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+        );
+        if (!verifyRes.ok) {
+          return json({ error: "Google token verification failed." }, 401);
+        }
+        const g = (await verifyRes.json()) as {
+          aud?: string;
+          sub?: string;
+          email?: string;
+          email_verified?: string;
+          name?: string;
+          picture?: string;
+        };
+        if (!g.sub || !g.email || g.email_verified !== "true") {
+          return json({ error: "Unverified Google account." }, 401);
+        }
+        if (env.GOOGLE_CLIENT_ID && g.aud !== env.GOOGLE_CLIENT_ID) {
+          return json({ error: "Google client ID audience mismatch." }, 401);
+        }
+
+        const normalizedEmail = g.email.toLowerCase();
+        const existing = await env.DB.prepare(
+          `SELECT id, full_name, status FROM customers WHERE email = ? OR google_sub = ?`
+        )
+          .bind(normalizedEmail, g.sub)
+          .first<{ id: string; full_name: string; status: string }>();
+
+        let userId = existing?.id;
+        let fullName = existing?.full_name || g.name || normalizedEmail.split("@")[0];
+        if (!userId) {
+          userId = crypto.randomUUID();
+          await env.DB.prepare(
+            `INSERT INTO customers (id, full_name, email, google_sub, avatar_url, status)
+             VALUES (?, ?, ?, ?, ?, 'active')`
+          )
+            .bind(userId, fullName, normalizedEmail, g.sub, g.picture ?? null)
+            .run();
+        } else {
+          if (existing?.status !== "active") {
+            return json({ error: "Account is suspended or deactivated." }, 403);
+          }
+          await env.DB.prepare(
+            `UPDATE customers SET google_sub = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?`
+          )
+            .bind(g.sub, g.picture ?? null, userId)
+            .run();
+        }
+
+        const token = randomHex(32);
+        const tokenHash = await sha256Hex(token);
+        const exp = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+        await env.DB.prepare(
+          `INSERT INTO customer_sessions (token_hash, customer_id, expires_at) VALUES (?, ?, ?)`
+        )
+          .bind(tokenHash, userId, exp)
+          .run();
+
+        await writeAudit(env, normalizedEmail, "mobile.google_login", userId, "Google OAuth verified");
         return json({
-          platform: url.searchParams.get("platform") === "ios" ? "ios" : "android",
-          currentVersion: url.searchParams.get("currentVersion") ?? "1.4.0",
-          latestVersion: "1.4.0",
-          minSupportedVersion: "1.2.0",
-          updateAvailable: false,
-          mandatoryUpdate: false,
-          changelog: "Latest release.",
-          storeUrl: "https://play.google.com/store",
+          token,
+          user: { id: userId, email: normalizedEmail, full_name: fullName, avatar_url: g.picture ?? null, role: "user" },
+          expiresAt: new Date(exp * 1000).toISOString(),
+        });
+      }
+
+      if (pathname === "/api/app-version" && method === "GET") {
+        const platform = url.searchParams.get("platform") === "ios" ? "ios" : "android";
+        const currentVersion = url.searchParams.get("currentVersion") ?? "1.0.0";
+        const latest = await env.DB.prepare(
+          `SELECT * FROM app_releases WHERE platform = ? AND is_active = 1
+           ORDER BY build_number DESC, published_at DESC LIMIT 1`
+        )
+          .bind(platform)
+          .first<{
+            version: string;
+            build_number: number;
+            min_supported_version: string;
+            is_mandatory: number;
+            changelog: string;
+            apk_url: string;
+            sha256_checksum: string | null;
+            size_bytes: number;
+          }>();
+
+        if (!latest) {
+          return json({
+            platform,
+            currentVersion,
+            latestVersion: "1.5.0",
+            buildNumber: 15,
+            minSupportedVersion: "1.5.0",
+            updateAvailable: compareSemver(currentVersion, "1.5.0") < 0,
+            mandatoryUpdate: false,
+            changelog: "Latest AquaControl release.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/latest",
+          });
+        }
+
+        const updateAvailable = compareSemver(currentVersion, latest.version) < 0;
+        const belowMin = compareSemver(currentVersion, latest.min_supported_version) < 0;
+        return json({
+          platform,
+          currentVersion,
+          latestVersion: latest.version,
+          buildNumber: latest.build_number,
+          minSupportedVersion: latest.min_supported_version,
+          updateAvailable,
+          mandatoryUpdate: updateAvailable && (latest.is_mandatory === 1 || belowMin),
+          changelog: latest.changelog,
+          storeUrl: latest.apk_url,
+          sha256Checksum: latest.sha256_checksum,
+          sizeBytes: latest.size_bytes,
         });
       }
 
@@ -814,6 +964,84 @@ export default {
             `SELECT * FROM alerts ORDER BY created_at DESC LIMIT 100`
           ).all();
           return json({ alerts: rows.results });
+        }
+
+        if (pathname === "/api/admin/app-releases" && method === "GET") {
+          const rows = await env.DB.prepare(
+            `SELECT * FROM app_releases ORDER BY platform ASC, build_number DESC, published_at DESC`
+          ).all();
+          return json({ releases: rows.results });
+        }
+
+        if (pathname === "/api/admin/app-releases" && method === "POST") {
+          const b = (await req.json().catch(() => ({}))) as {
+            platform?: string;
+            version?: string;
+            buildNumber?: number;
+            minSupportedVersion?: string;
+            isMandatory?: boolean;
+            changelog?: string;
+            apkUrl?: string;
+            sha256Checksum?: string;
+            sizeBytes?: number;
+            deleteOldVersions?: boolean;
+          };
+          const platform = b.platform === "ios" ? "ios" : "android";
+          const version = String(b.version ?? "").trim();
+          if (!/^\d+\.\d+\.\d+$/.test(version) || !b.apkUrl) {
+            return json({ error: "Valid semver version and apkUrl are required." }, 400);
+          }
+
+          if (b.deleteOldVersions) {
+            await env.DB.prepare(`DELETE FROM app_releases WHERE platform = ? AND version <> ?`)
+              .bind(platform, version)
+              .run();
+          }
+
+          const id = `rel-${platform}-${version}`;
+          await env.DB.prepare(
+            `INSERT INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active, published_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))
+             ON CONFLICT(platform, version) DO UPDATE SET
+               build_number = excluded.build_number,
+               min_supported_version = excluded.min_supported_version,
+               is_mandatory = excluded.is_mandatory,
+               changelog = excluded.changelog,
+               apk_url = excluded.apk_url,
+               sha256_checksum = excluded.sha256_checksum,
+               size_bytes = excluded.size_bytes,
+               is_active = 1,
+               published_at = datetime('now')`
+          )
+            .bind(
+              id,
+              platform,
+              version,
+              Number(b.buildNumber ?? 1),
+              b.minSupportedVersion || version,
+              b.isMandatory ? 1 : 0,
+              b.changelog || "App update",
+              b.apkUrl.trim(),
+              b.sha256Checksum || null,
+              Number(b.sizeBytes ?? 0)
+            )
+            .run();
+          await writeAudit(
+            env,
+            session.email,
+            "app_release.published",
+            `${platform} v${version}`,
+            b.deleteOldVersions ? "Deleted old versions" : "Kept prior versions"
+          );
+          return json({ ok: true, id }, 201);
+        }
+
+        const relDelMatch = pathname.match(/^\/api\/admin\/app-releases\/([^/]+)$/);
+        if (relDelMatch && method === "DELETE") {
+          const id = decodeURIComponent(relDelMatch[1]);
+          await env.DB.prepare(`DELETE FROM app_releases WHERE id = ?`).bind(id).run();
+          await writeAudit(env, session.email, "app_release.deleted", id, "Removed old app version");
+          return json({ deleted: true, id });
         }
 
         if (pathname === "/api/admin/firmware" && method === "GET") {
