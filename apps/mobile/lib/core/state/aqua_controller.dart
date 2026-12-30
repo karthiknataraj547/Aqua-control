@@ -13,14 +13,8 @@ class AquaController extends ChangeNotifier {
   List<TankDeviceModel> devices = [];
   int selectedIndex = 0;
   bool loading = false;
-  bool previewMode = false;
   String? lastError;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
-
-  void enterPreviewMode() {
-    previewMode = true;
-    notifyListeners();
-  }
 
   TankDeviceModel? get activeDevice =>
       devices.isEmpty ? null : devices[selectedIndex.clamp(0, devices.length - 1)];

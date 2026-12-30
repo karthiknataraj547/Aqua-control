@@ -6,11 +6,28 @@ import '../models/models.dart';
 
 class ApiService {
   static const _tokenKey = 'aqc_session_token';
+  static const _baseUrlKey = 'aqc_api_base_url';
   final _storage = const FlutterSecureStorage();
   String? _token;
+  String _baseUrl = AppConfig.apiBaseUrl;
+
+  String get baseUrl => _baseUrl;
 
   Future<void> loadToken() async {
     _token = await _storage.read(key: _tokenKey);
+    final savedUrl = await _storage.read(key: _baseUrlKey);
+    if (savedUrl != null && savedUrl.startsWith('http')) {
+      _baseUrl = savedUrl.replaceAll(RegExp(r'/$'), '');
+    }
+  }
+
+  Future<void> setBaseUrl(String url) async {
+    final cleaned = url.trim().replaceAll(RegExp(r'/$'), '');
+    if (!cleaned.startsWith('http://') && !cleaned.startsWith('https://')) {
+      throw Exception('URL must start with https:// or http://');
+    }
+    _baseUrl = cleaned;
+    await _storage.write(key: _baseUrlKey, value: cleaned);
   }
 
   Future<void> saveToken(String token) async {
@@ -32,7 +49,7 @@ class ApiService {
 
   Future<List<TankDeviceModel>> fetchDevices() async {
     final res = await http.get(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/devices'),
+      Uri.parse('$_baseUrl/api/devices'),
       headers: _headers,
     );
     if (res.statusCode != 200) throw Exception('Failed to load devices (${res.statusCode})');
@@ -47,7 +64,7 @@ class ApiService {
     Map<String, dynamic>? payload,
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/devices/$deviceId/commands'),
+      Uri.parse('$_baseUrl/api/devices/$deviceId/commands'),
       headers: _headers,
       body: jsonEncode({
         'commandType': commandType,
@@ -66,7 +83,7 @@ class ApiService {
     required bool factoryReset,
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/devices/$deviceId/decommission'),
+      Uri.parse('$_baseUrl/api/devices/$deviceId/decommission'),
       headers: _headers,
       body: jsonEncode({
         'confirmHardwareId': confirmHardwareId,
@@ -92,7 +109,7 @@ class ApiService {
       if (from != null) 'from': from.toUtc().toIso8601String(),
       if (to != null) 'to': to.toUtc().toIso8601String(),
     };
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/telemetry').replace(queryParameters: params);
+    final uri = Uri.parse('$_baseUrl/api/telemetry').replace(queryParameters: params);
     final res = await http.get(uri, headers: _headers);
     if (res.statusCode != 200) throw Exception('Telemetry unavailable');
     final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -102,7 +119,7 @@ class ApiService {
 
   Future<void> saveAutomationRule(Map<String, dynamic> rule) async {
     final res = await http.put(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/automation'),
+      Uri.parse('$_baseUrl/api/automation'),
       headers: _headers,
       body: jsonEncode(rule),
     );
@@ -118,7 +135,7 @@ class ApiService {
     required String description,
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/tickets'),
+      Uri.parse('$_baseUrl/api/tickets'),
       headers: _headers,
       body: jsonEncode({
         if (deviceId != null) 'deviceId': deviceId,
@@ -134,7 +151,7 @@ class ApiService {
 
   Future<AppVersionInfo> checkAppVersion({required String platform}) async {
     final uri = Uri.parse(
-      '${AppConfig.apiBaseUrl}/api/app-version?platform=$platform&currentVersion=${AppConfig.appVersion}',
+      '$_baseUrl/api/app-version?platform=$platform&currentVersion=${AppConfig.appVersion}',
     );
     final res = await http.get(uri, headers: _headers);
     if (res.statusCode != 200) throw Exception('Version check failed');
@@ -143,7 +160,7 @@ class ApiService {
 
   Future<void> requestOtp(String mobileNumber) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/otp/request'),
+      Uri.parse('$_baseUrl/api/auth/otp/request'),
       headers: _headers,
       body: jsonEncode({'mobileNumber': mobileNumber, 'purpose': 'login'}),
     );
@@ -158,7 +175,7 @@ class ApiService {
     String? fullName,
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/otp/verify'),
+      Uri.parse('$_baseUrl/api/auth/otp/verify'),
       headers: _headers,
       body: jsonEncode({
         'mobileNumber': mobileNumber,
@@ -183,7 +200,7 @@ class ApiService {
     String? fullName,
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/login'),
+      Uri.parse('$_baseUrl/api/auth/login'),
       headers: _headers,
       body: jsonEncode({
         'mode': register ? 'register' : 'login',
@@ -204,7 +221,7 @@ class ApiService {
 
   Future<String> signInWithGoogleIdToken(String idToken) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/auth/google'),
+      Uri.parse('$_baseUrl/api/auth/google'),
       headers: _headers,
       body: jsonEncode({'idToken': idToken}),
     );
@@ -220,7 +237,7 @@ class ApiService {
 
   Future<String> ensureDefaultProperty(String name) async {
     final listRes = await http.get(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/properties'),
+      Uri.parse('$_baseUrl/api/properties'),
       headers: _headers,
     );
     if (listRes.statusCode == 200) {
@@ -229,7 +246,7 @@ class ApiService {
       if (props.isNotEmpty) return props.first['id'].toString();
     }
     final createRes = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/properties'),
+      Uri.parse('$_baseUrl/api/properties'),
       headers: _headers,
       body: jsonEncode({'name': name}),
     );
@@ -246,7 +263,7 @@ class ApiService {
     required String name,
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/devices/provision'),
+      Uri.parse('$_baseUrl/api/devices/provision'),
       headers: _headers,
       body: jsonEncode({
         'hardwareId': hardwareId,
@@ -265,7 +282,7 @@ class ApiService {
 
   Future<void> createTank(Map<String, dynamic> payload) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/tanks'),
+      Uri.parse('$_baseUrl/api/tanks'),
       headers: _headers,
       body: jsonEncode(payload),
     );
@@ -276,7 +293,7 @@ class ApiService {
 
   Future<void> deleteAccount() async {
     final res = await http.delete(
-      Uri.parse('${AppConfig.apiBaseUrl}/api/users/me'),
+      Uri.parse('$_baseUrl/api/users/me'),
       headers: _headers,
     );
     if (res.statusCode >= 400) throw Exception('Failed to delete account');

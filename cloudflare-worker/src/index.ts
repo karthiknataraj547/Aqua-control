@@ -39,7 +39,8 @@ async function ensureSchema(db: D1Database): Promise<void> {
   const statements = [
     `CREATE TABLE IF NOT EXISTS admin_users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, full_name TEXT NOT NULL, password_hash TEXT NOT NULL, totp_secret TEXT NOT NULL, totp_enabled INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'admin', created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
     `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE CASCADE)`,
-    `CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT UNIQUE, mobile_number TEXT, status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+    `CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT UNIQUE, mobile_number TEXT, password_hash TEXT, status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+    `CREATE TABLE IF NOT EXISTS customer_sessions (token_hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE)`,
     `CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, hardware_id TEXT NOT NULL UNIQUE, customer_id TEXT, name TEXT NOT NULL, property_name TEXT DEFAULT 'Primary Property', tank_name TEXT DEFAULT 'Overhead Tank', capacity_liters REAL DEFAULT 2000, mac_address TEXT, firmware_version TEXT DEFAULT '2.4.1', main_online INTEGER NOT NULL DEFAULT 1, sub_online INTEGER NOT NULL DEFAULT 1, mqtt_connected INTEGER NOT NULL DEFAULT 1, wifi_rssi_dbm INTEGER DEFAULT -58, espnow_rssi_dbm INTEGER DEFAULT -52, water_level_pct REAL DEFAULT 0, water_volume_l REAL DEFAULT 0, tds_ppm REAL DEFAULT 0, pump_state TEXT NOT NULL DEFAULT 'stopped', pump_mode TEXT NOT NULL DEFAULT 'auto', estop_latched INTEGER NOT NULL DEFAULT 0, health_status TEXT NOT NULL DEFAULT 'normal', last_seen_at TEXT NOT NULL DEFAULT (datetime('now')), created_at TEXT NOT NULL DEFAULT (datetime('now')), FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL)`,
     `CREATE TABLE IF NOT EXISTS telemetry (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL, water_level_pct REAL, water_volume_l REAL, tds_ppm REAL, consumption_l REAL DEFAULT 0, pump_running INTEGER NOT NULL DEFAULT 0, wifi_rssi_dbm INTEGER, recorded_at TEXT NOT NULL DEFAULT (datetime('now')), FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE)`,
     `CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, device_id TEXT, severity TEXT NOT NULL DEFAULT 'warning', title TEXT NOT NULL, message TEXT NOT NULL, resolved_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
@@ -49,6 +50,8 @@ async function ensureSchema(db: D1Database): Promise<void> {
   for (const sql of statements) {
     await db.prepare(sql).run();
   }
+  // Safe additive migration for existing D1 tables created before mobile auth
+  await db.prepare(`ALTER TABLE customers ADD COLUMN password_hash TEXT`).run().catch(() => undefined);
   schemaReady = true;
 }
 
@@ -183,6 +186,160 @@ export default {
           service: "aquacontrol-cloudflare-worker",
           database: "d1-connected",
           timestamp: new Date().toISOString(),
+        });
+      }
+
+      // ─────────────────────────────────────────────────────────────────────
+      // Mobile App Customer Authentication (Real Cloudflare D1 — No OTP)
+      // ─────────────────────────────────────────────────────────────────────
+      if (pathname === "/api/auth/login" && method === "POST") {
+        const body = (await req.json().catch(() => ({}))) as {
+          mode?: "login" | "register";
+          email?: string;
+          password?: string;
+          fullName?: string;
+        };
+        const mode = body.mode === "register" ? "register" : "login";
+        const email = (body.email ?? "").trim().toLowerCase();
+        const password = body.password ?? "";
+        const fullName = (body.fullName ?? email.split("@")[0] ?? "User").trim();
+
+        if (!email.includes("@") || password.length < 8) {
+          return json({ error: "Enter a valid email and a password of at least 8 characters." }, 400);
+        }
+
+        if (mode === "register") {
+          const existing = await env.DB.prepare("SELECT id FROM customers WHERE email = ?")
+            .bind(email)
+            .first<{ id: string }>();
+          if (existing) {
+            return json({ error: "An account with this email already exists." }, 409);
+          }
+          const id = crypto.randomUUID();
+          const pwHash = await hashPassword(password);
+          await env.DB.prepare(
+            `INSERT INTO customers (id, full_name, email, password_hash, status) VALUES (?, ?, ?, ?, 'active')`
+          )
+            .bind(id, fullName, email, pwHash)
+            .run();
+
+          const token = randomHex(32);
+          const tokenHash = await sha256Hex(token);
+          const exp = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+          await env.DB.prepare(
+            `INSERT INTO customer_sessions (token_hash, customer_id, expires_at) VALUES (?, ?, ?)`
+          )
+            .bind(tokenHash, id, exp)
+            .run();
+
+          await writeAudit(env, email, "mobile.register", id, fullName);
+          return json(
+            { token, user: { id, email, full_name: fullName, role: "user" }, expiresAt: new Date(exp * 1000).toISOString() },
+            201
+          );
+        }
+
+        const user = await env.DB.prepare(
+          `SELECT id, full_name, email, password_hash, status FROM customers WHERE email = ?`
+        )
+          .bind(email)
+          .first<{ id: string; full_name: string; email: string; password_hash: string | null; status: string }>();
+
+        if (!user || !user.password_hash || !(await verifyPassword(password, user.password_hash))) {
+          return json({ error: "Invalid email or password." }, 401);
+        }
+        if (user.status !== "active") {
+          return json({ error: "Account is suspended or deactivated." }, 403);
+        }
+
+        const token = randomHex(32);
+        const tokenHash = await sha256Hex(token);
+        const exp = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+        await env.DB.prepare(
+          `INSERT INTO customer_sessions (token_hash, customer_id, expires_at) VALUES (?, ?, ?)`
+        )
+          .bind(tokenHash, user.id, exp)
+          .run();
+
+        await writeAudit(env, email, "mobile.login", user.id, "Email login");
+        return json({
+          token,
+          user: { id: user.id, email: user.email, full_name: user.full_name, role: "user" },
+          expiresAt: new Date(exp * 1000).toISOString(),
+        });
+      }
+
+      if (pathname === "/api/devices" && method === "GET") {
+        const authHdr = req.headers.get("authorization") ?? "";
+        const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+        if (!bearer) return json({ error: "Unauthorized" }, 401);
+        const th = await sha256Hex(bearer);
+        const sess = await env.DB.prepare(
+          `SELECT customer_id, expires_at FROM customer_sessions WHERE token_hash = ?`
+        )
+          .bind(th)
+          .first<{ customer_id: string; expires_at: number }>();
+        if (!sess || sess.expires_at < Math.floor(Date.now() / 1000)) {
+          return json({ error: "Unauthorized" }, 401);
+        }
+        const rows = await env.DB.prepare(
+          `SELECT * FROM devices WHERE customer_id = ? ORDER BY created_at DESC`
+        )
+          .bind(sess.customer_id)
+          .all();
+        return json({ devices: rows.results });
+      }
+
+      if (pathname === "/api/tanks" && method === "POST") {
+        const authHdr = req.headers.get("authorization") ?? "";
+        const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+        if (!bearer) return json({ error: "Unauthorized" }, 401);
+        const th = await sha256Hex(bearer);
+        const sess = await env.DB.prepare(
+          `SELECT customer_id, expires_at FROM customer_sessions WHERE token_hash = ?`
+        )
+          .bind(th)
+          .first<{ customer_id: string; expires_at: number }>();
+        if (!sess || sess.expires_at < Math.floor(Date.now() / 1000)) {
+          return json({ error: "Unauthorized" }, 401);
+        }
+        const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+        const hwId = String(b.hardwareId || `AQC-${crypto.randomUUID().slice(0, 6).toUpperCase()}`);
+        const id = crypto.randomUUID();
+        await env.DB.prepare(
+          `INSERT INTO devices (id, hardware_id, customer_id, name, tank_name, capacity_liters, health_status)
+           VALUES (?, ?, ?, ?, ?, ?, 'normal')`
+        )
+          .bind(
+            id,
+            hwId,
+            sess.customer_id,
+            String(b.name || "Water Tank Controller"),
+            String(b.name || "Overhead Tank"),
+            Number(b.capacityLiters ?? 2000)
+          )
+          .run();
+        return json({ tank: { id, hardware_id: hwId, name: b.name } }, 201);
+      }
+
+      if (pathname === "/api/properties" && (method === "GET" || method === "POST")) {
+        const authHdr = req.headers.get("authorization") ?? "";
+        const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+        if (!bearer) return json({ error: "Unauthorized" }, 401);
+        if (method === "GET") return json({ properties: [{ id: "default", name: "Primary Property" }] });
+        return json({ property: { id: "default", name: "Primary Property" } }, 201);
+      }
+
+      if (pathname === "/api/app-version" && method === "GET") {
+        return json({
+          platform: url.searchParams.get("platform") === "ios" ? "ios" : "android",
+          currentVersion: url.searchParams.get("currentVersion") ?? "1.4.0",
+          latestVersion: "1.4.0",
+          minSupportedVersion: "1.2.0",
+          updateAvailable: false,
+          mandatoryUpdate: false,
+          changelog: "Latest release.",
+          storeUrl: "https://play.google.com/store",
         });
       }
 

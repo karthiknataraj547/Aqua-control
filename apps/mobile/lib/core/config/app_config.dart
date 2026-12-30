@@ -1,11 +1,13 @@
 class AppConfig {
+  /// Default backend URL (can be overridden at build time with --dart-define=API_BASE_URL=...
+  /// or updated in-app from the Server settings dialog on the Login screen).
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api.aquacontrol.local',
+    defaultValue: 'https://aqua-control.karthiknataraj547.workers.dev',
   );
   static const String wsUrl = String.fromEnvironment(
     'WS_URL',
-    defaultValue: 'wss://api.aquacontrol.local/ws',
+    defaultValue: 'wss://aqua-control.karthiknataraj547.workers.dev/ws',
   );
   static const String appVersion = '1.4.0';
 

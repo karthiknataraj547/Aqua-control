@@ -3,8 +3,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
 
-/// Email + Password & optional Google Sign-In screen.
-/// Mobile OTP authentication is intentionally skipped for the current build.
+/// Mandatory Email + Password & optional Google Sign-In screen.
+/// No skip/guest bypass button — all users must authenticate.
 class LoginScreen extends StatefulWidget {
   final AquaController controller;
 
@@ -33,10 +33,20 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: 'Backend Server URL',
+            icon: const Icon(Icons.dns_outlined, color: AquaTheme.textSecondary),
+            onPressed: _editServerUrl,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
@@ -62,12 +72,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Smart water tank monitoring & local-first pump control.',
+                  Text(
+                    _register
+                        ? 'Create your smart water tank account.'
+                        : 'Sign in to monitor and control your tanks.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AquaTheme.textSecondary, fontSize: 13),
+                    style: const TextStyle(color: AquaTheme.textSecondary, fontSize: 13),
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 24),
                   if (_error != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -103,11 +115,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _passCtrl,
                     obscureText: true,
                     decoration: const InputDecoration(
-                      labelText: 'Password',
+                      labelText: 'Password (min 8 chars)',
                       prefixIcon: Icon(Icons.lock_outline_rounded),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AquaTheme.amber,
@@ -125,15 +137,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
+                  const SizedBox(height: 6),
                   TextButton(
-                    onPressed: () => setState(() => _register = !_register),
+                    onPressed: () => setState(() {
+                      _register = !_register;
+                      _error = null;
+                    }),
                     child: Text(
                       _register
                           ? 'Already have an account? Sign in'
                           : 'New here? Create an account',
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 13),
@@ -141,17 +157,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       shape: const StadiumBorder(),
                     ),
                     icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
-                    label: const Text('Continue with Google OAuth'),
+                    label: const Text('Continue with Google'),
                     onPressed: _busy ? null : _signInWithGoogle,
-                  ),
-                  const SizedBox(height: 10),
-                  TextButton.icon(
-                    icon: const Icon(Icons.explore_outlined, size: 18, color: AquaTheme.textSecondary),
-                    label: const Text(
-                      'Skip Sign-In (Explore App UI)',
-                      style: TextStyle(color: AquaTheme.textSecondary, fontSize: 12),
-                    ),
-                    onPressed: _enterGuestPreview,
                   ),
                 ],
               ),
@@ -163,20 +170,30 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submitEmail() async {
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text;
+    if (!email.contains('@')) {
+      setState(() => _error = 'Please enter a valid email address.');
+      return;
+    }
+    if (pass.length < 8) {
+      setState(() => _error = 'Password must be at least 8 characters.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await widget.controller.api.loginWithEmail(
-        email: _emailCtrl.text.trim(),
-        password: _passCtrl.text,
+        email: email,
+        password: pass,
         register: _register,
         fullName: _nameCtrl.text.trim(),
       );
       await widget.controller.initialize();
     } catch (e) {
-      setState(() => _error = e.toString());
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -197,18 +214,47 @@ class _LoginScreenState extends State<LoginScreen> {
       final auth = await account.authentication;
       final idToken = auth.idToken;
       if (idToken == null || idToken.isEmpty) {
-        throw Exception('Google ID token unavailable. Verify OAuth client ID configuration.');
+        throw Exception('Google ID token unavailable. Verify OAuth configuration.');
       }
       await widget.controller.api.signInWithGoogleIdToken(idToken);
       await widget.controller.initialize();
     } catch (e) {
-      setState(() => _error = e.toString());
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _enterGuestPreview() {
-    widget.controller.enterPreviewMode();
+  Future<void> _editServerUrl() async {
+    final ctrl = TextEditingController(text: widget.controller.api.baseUrl);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AquaTheme.surface,
+        title: const Text('Backend Server URL'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(
+            labelText: 'Cloudflare Workers / API URL',
+            hintText: 'https://aqua-control.<subdomain>.workers.dev',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AquaTheme.amber, foregroundColor: AquaTheme.canvasDeep),
+            onPressed: () async {
+              try {
+                await widget.controller.api.setBaseUrl(ctrl.text);
+                if (ctx.mounted) Navigator.pop(ctx);
+              } catch (e) {
+                if (mounted) setState(() => _error = e.toString());
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
   }
 }

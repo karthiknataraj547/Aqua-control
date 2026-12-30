@@ -45,7 +45,7 @@ class _AquaControlAppState extends State<AquaControlApp> {
               body: Center(child: CircularProgressIndicator(color: AquaTheme.amber)),
             );
           }
-          if (_controller.api.token == null && !_controller.previewMode) {
+          if (_controller.api.token == null) {
             return LoginScreen(controller: _controller);
           }
           return MainShell(controller: _controller);
