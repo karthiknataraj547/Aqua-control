@@ -9,11 +9,12 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; overflow: hidden; font-family: "Inter", -apple-system, sans-serif; background: #f1f2f4; color: #1a1a1a; }
     .topbar {
-      height: 54px; background: #ffffff; border-bottom: 1px solid #e1e3e5;
-      display: flex; align-items: center; justify-content: space-between; padding: 0 14px; gap: 12px;
+      height: 56px; background: #ffffff; border-bottom: 1px solid #e1e3e5;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 20px; gap: 12px;
+      overflow-x: auto;
     }
-    .tb-left, .tb-center, .tb-right { display: flex; align-items: center; gap: 8px; }
-    .tb-title { font-size: 13.5px; font-weight: 600; color: #202223; }
+    .tb-left, .tb-center, .tb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .tb-title { font-size: 13.5px; font-weight: 600; color: #202223; white-space: nowrap; }
     .status-pill { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #e3f1df; color: #108043; }
     .status-pill.dirty { background: #fff4d6; color: #8a6100; }
     .vp-group { display: inline-flex; background: #f1f2f4; border-radius: 8px; padding: 2px; gap: 2px; }
@@ -46,7 +47,7 @@
       color: #6d7175; cursor: pointer; border-bottom: 2px solid transparent;
     }
     .sb-tab.active { color: #0284c7; border-bottom-color: #0284c7; }
-    .sb-body { flex: 1; overflow-y: auto; padding: 12px; }
+    .sb-body { flex: 1; overflow-y: auto; padding: 14px 16px; }
 
     .sec-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -73,10 +74,10 @@
     }
     .field input:focus, .field textarea:focus, .field select:focus { border-color: #0284c7; }
     .field-toggle {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 10px 12px; border: 1px solid #e1e3e5; border-radius: 8px; background: #f9fafb; margin-bottom: 14px; font-size: 12.5px; font-weight: 500;
     }
-    .field-toggle input { width: 16px; height: 16px; accent-color: #0284c7; }
+    .field-toggle input { width: 16px; height: 16px; accent-color: #0284c7; flex-shrink: 0; }
 
     .preview-pane {
       flex: 1; display: flex; justify-content: center; align-items: flex-start;

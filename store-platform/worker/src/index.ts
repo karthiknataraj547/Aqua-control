@@ -351,7 +351,10 @@ async function serveAsset(env: Env, req: Request, path: string): Promise<Respons
   u.pathname = path;
   const res = await env.ASSETS.fetch(new Request(u.toString(), { method: "GET" }));
   const h = new Headers(res.headers);
-  h.set("X-Frame-Options", "DENY");
+  // Allow same-origin framing on storefront pages so /store-admin/editor iframe preview works;
+  // keep DENY on admin auth/panel pages.
+  const isAdminPage = path.includes("store-admin") || path.includes("store-editor");
+  h.set("X-Frame-Options", isAdminPage ? "DENY" : "SAMEORIGIN");
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   if (path.endsWith(".jpg") || path.endsWith(".png") || path.endsWith(".webp") || path.endsWith(".js") || path.endsWith(".css")) {
