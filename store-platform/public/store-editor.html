@@ -320,6 +320,15 @@
       </select></div>`;
     }
 
+    function fieldColor(key, label, defVal) {
+      const val = draft[key] || defVal;
+      return `<div class="field"><label>${label}</label><div style="display:flex;gap:8px;align-items:center"><input type="color" value="${esc(val)}" style="width:42px;height:34px;padding:2px;cursor:pointer" oninput="setKey('${key}', this.value);this.nextElementSibling.value=this.value" /><input value="${esc(val)}" oninput="setKey('${key}', this.value)" /></div></div>`;
+    }
+
+    function subHeading(txt) {
+      return `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;margin:16px 0 8px;padding-top:12px;border-top:1px solid #eef0f2">${txt}</div>`;
+    }
+
     function renderInspector(id) {
       const m = SECTION_META[id];
       const head = document.getElementById("sb-head");
@@ -333,8 +342,16 @@
 
       if (id === "announcement") {
         html += fieldText("announcement", "Banner message", true);
+        html += fieldColor("announcement_bg", "Background color", "#061824");
+        html += fieldColor("announcement_color", "Text color", "#ffffff");
       } else if (id === "header") {
         html += fieldText("brand_name", "Brand wordmark");
+        html += fieldText("header_bag_label", "Bag button text", false, "Bag");
+        html += subHeading("Navigation Links");
+        for (let i = 1; i <= 4; i++) {
+          html += fieldText(`nav_link_${i}_text`, `Link ${i} label`);
+          html += fieldText(`nav_link_${i}_href`, `Link ${i} URL`, false, "#collection");
+        }
       } else if (id === "hero") {
         html += fieldText("hero_eyebrow", "Eyebrow label");
         html += fieldText("hero_title", "Headline");
@@ -342,30 +359,75 @@
         html += fieldText("hero_image_url", "Background photo URL", false, "/images/hero-home.jpg");
         html += fieldSelect("layout_hero_height", "Section height", [["compact","Compact"],["standard","Standard"],["tall","Tall Cinema"]]);
         html += fieldSelect("layout_hero_align", "Text alignment", [["left","Left Editorial"],["center","Centered"]]);
+        html += subHeading("Call-to-Action Buttons");
         html += fieldText("hero_cta_primary_text", "Primary button label");
         html += fieldText("hero_cta_primary_link", "Primary button link");
         html += fieldText("hero_cta_secondary_text", "Secondary button label");
         html += fieldText("hero_cta_secondary_link", "Secondary button link");
+      } else if (id === "spec_strip") {
+        for (let i = 1; i <= 4; i++) {
+          html += subHeading(`Feature Card ${i}`);
+          html += fieldText(`spec_${i}_title`, "Title");
+          html += fieldText(`spec_${i}_desc`, "Short caption", false);
+        }
       } else if (id === "collection") {
+        html += fieldText("col_kicker", "Eyebrow kicker", false, "The Lineup");
+        html += fieldText("col_heading", "Heading", false, "Engineered for quiet reliability.");
         html += fieldSelect("layout_collection_cols", "Desktop columns", [["2","2 Columns (Gallery)"],["3","3 Columns"],["4","4 Columns"]]);
-        html += `<p style="font-size:12px;color:#6d7175;line-height:1.5">Edit products, descriptions, prices, finishes, and stock inside <a href="/store-admin" style="color:#0284c7">Store Admin → Products</a>.</p>`;
+        html += subHeading("Category Tab Labels");
+        html += fieldText("col_tab_all", "All tab", false, "All");
+        html += fieldText("col_tab_edition", "Home & Villa tab", false, "Home & Villa");
+        html += fieldText("col_tab_collection", "Estate tab", false, "Estate");
+        html += fieldText("col_tab_accessory", "Care tab", false, "Care");
+        html += `<p style="font-size:12px;color:#6d7175;line-height:1.5;margin-top:8px">To edit individual products, select <strong>Product: ...</strong> from the top page dropdown.</p>`;
+      } else if (id === "demo_3d") {
+        html += fieldText("demo3d_kicker", "Eyebrow kicker", false, "Interactive 3D Demo");
+        html += fieldText("demo3d_heading", "Heading", false, "Inspect every angle before it arrives.");
+        html += fieldText("demo3d_sub", "Description", true);
+        html += fieldText("demo3d_hint", "Canvas hint pill", false, "Drag 360° to inspect finish & form");
+        html += subHeading("Default 3D Model");
+        html += fieldSelect("demo3d_default_edition", "Default edition", [["aquacontrol-home","AquaControl Home"],["aquacontrol-villa","AquaControl Villa"],["aquacontrol-estate","AquaControl Estate"],["aquacontrol-care-kit","Tank Care Kit"]]);
+        html += fieldSelect("demo3d_default_finish", "Default finish", [["Pearl White","Pearl White"],["Mist Silver","Mist Silver"],["Ocean Slate","Ocean Slate"],["Brushed Champagne","Brushed Champagne"]]);
+      } else if (id === "how_it_works") {
+        html += fieldText("how_kicker", "Eyebrow kicker", false, "How It Works");
+        html += fieldText("how_heading", "Section heading", true);
+        for (let i = 1; i <= 4; i++) {
+          html += subHeading(`Stage 0${i}`);
+          html += fieldText(`how_${i}_title`, "Title");
+          html += fieldText(`how_${i}_desc`, "Description", true);
+        }
       } else if (id === "statement") {
         html += fieldText("statement_quote", "Quote text", true);
         html += fieldText("statement_cite", "Citation");
+        html += fieldSelect("statement_theme", "Background style", [["paper","Soft Paper"],["white","Pure White"],["ocean","Deep Ocean"]]);
       } else if (id === "track_concierge") {
+        html += subHeading("Order Tracking Block");
+        html += fieldText("track_kicker", "Kicker", false, "Order Status");
+        html += fieldText("track_heading", "Heading", false, "Track your delivery");
+        html += fieldText("track_sub", "Subtitle", true);
+        html += fieldText("track_btn", "Button label", false, "Check status");
+        html += subHeading("Consultation Block");
         html += `<label class="field-toggle"><span>Show Consultation form</span><input type="checkbox" ${draft.show_concierge !== "0" ? "checked" : ""} onchange="setKey('show_concierge', this.checked ? '1' : '0', 'concierge')" /></label>`;
-        html += fieldText("support_email", "Contact email");
-        html += fieldText("support_phone", "Contact phone");
+        html += fieldText("con_kicker", "Kicker", false, "Consultation");
+        html += fieldText("con_heading", "Heading", false, "Need help choosing a fit?");
+        html += fieldText("con_sub", "Subtitle", true);
+        html += fieldText("con_btn", "Button label", false, "Request callback");
+      } else if (id === "newsletter") {
+        html += fieldText("nl_heading", "Heading", false, "Stay in the loop");
+        html += fieldText("nl_sub", "Subtitle", true);
+        html += fieldText("nl_placeholder", "Email input placeholder", false, "Email address");
+        html += fieldText("nl_btn", "Button label", false, "Subscribe");
       } else if (id === "footer") {
         html += fieldText("footer_tagline", "Brand description", true);
+        html += fieldText("support_email", "Contact email");
+        html += fieldText("support_phone", "Contact phone");
         html += fieldText("footer_address", "Location / address");
         html += fieldText("footer_copyright", "Copyright line");
+        html += subHeading("Social Links");
         html += fieldText("social_instagram", "Instagram URL", false, "https://instagram.com/...");
         html += fieldText("social_youtube", "YouTube URL");
         html += fieldText("social_linkedin", "LinkedIn URL");
         html += fieldText("social_x", "X / Twitter URL");
-      } else {
-        html += `<p style="font-size:12px;color:#6d7175;line-height:1.5">Use the toggle above or reorder this section with the ↑ / ↓ buttons in the section tree.</p>`;
       }
 
       body.innerHTML = html;
@@ -380,12 +442,16 @@
         head.innerHTML = `<span>Global Theme &amp; SEO</span>`;
         body.innerHTML = `
           ${fieldText("brand_name", "Global Brand Name")}
+          ${fieldColor("theme_accent_color", "Brand Accent Color", "#0284c7")}
+          ${fieldColor("theme_ocean_color", "Dark Band & Footer Color", "#061824")}
+          ${subHeading("SEO & Social Sharing")}
           ${fieldText("seo_title", "SEO Page Title")}
           ${fieldText("seo_description", "SEO Meta Description", true)}
           ${fieldText("seo_keywords", "SEO Keywords")}
           ${fieldText("seo_canonical_url", "Canonical URL", false, "https://yourdomain.com/")}
           ${fieldText("seo_og_image", "Social Share Image URL")}
           ${fieldSelect("seo_robots", "Search indexing", [["index, follow","Public (index, follow)"],["noindex, nofollow","Hidden (noindex)"]])}
+          ${subHeading("Commerce Defaults")}
           <div class="field"><label>Free shipping threshold (₹)</label><input type="number" value="${Math.round(Number(draft.free_shipping_threshold_cents || 1000000) / 100)}" oninput="setKey('free_shipping_threshold_cents', String(Math.max(0, Number(this.value||0))*100))" /></div>`;
         return;
       }
@@ -426,6 +492,7 @@
               ${!m.fixed ? `<button class="mini-btn" title="Move up" ${idx === 0 ? "disabled" : ""} onclick="moveSec('${id}', -1, event)">↑</button>` : ""}
               ${!m.fixed ? `<button class="mini-btn" title="Move down" ${idx === total - 1 ? "disabled" : ""} onclick="moveSec('${id}', 1, event)">↓</button>` : ""}
               ${m.toggle ? `<button class="mini-btn" title="${hidden ? "Show" : "Hide"}" onclick="toggleSec('${id}', event)">${hidden ? "◌" : "●"}</button>` : ""}
+              <span style="color:#9ca3af;font-size:15px;padding-left:2px" title="Edit section settings">›</span>
             </div>
           </div>`;
       };

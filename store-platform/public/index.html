@@ -31,16 +31,16 @@
       </a>
 
       <ul class="nav-links">
-        <li><a href="#collection">Editions</a></li>
-        <li><a href="#how">How It Works</a></li>
-        <li><a href="#track">Track Order</a></li>
-        <li><a href="#concierge">Support</a></li>
+        <li><a id="nav-link-1" href="#collection">Editions</a></li>
+        <li><a id="nav-link-2" href="#how">How It Works</a></li>
+        <li><a id="nav-link-3" href="#track">Track Order</a></li>
+        <li><a id="nav-link-4" href="#concierge">Support</a></li>
       </ul>
 
       <div class="nav-actions">
         <button class="btn-text hide-mobile" id="account-btn" onclick="openAccountModal()">Account</button>
         <button class="btn btn-dark btn-sm" onclick="openCart()">
-          Bag <span class="bag-count" id="bag-count">0</span>
+          <span id="header-bag-label">Bag</span> <span class="bag-count" id="bag-count">0</span>
         </button>
         <button class="icon-btn mobile-menu-btn" onclick="toggleMobileMenu()" aria-label="Menu">≡</button>
       </div>
@@ -88,10 +88,10 @@
   <!-- Quiet Spec Bar -->
   <div class="spec-strip" id="sec-spec-strip" data-section-id="spec_strip">
     <div class="spec-inner">
-      <div class="spec-item"><strong>Automatic Refill</strong><span>Starts gently before your tank runs low</span></div>
-      <div class="spec-item"><strong>Overflow Prevention</strong><span>Stops cleanly at full capacity every time</span></div>
-      <div class="spec-item"><strong>Pump Protection</strong><span>Dry-run safeguard extends motor life</span></div>
-      <div class="spec-item"><strong>3–5 Year Warranty</strong><span>Insured doorstep delivery across India</span></div>
+      <div class="spec-item"><strong id="spec-1-t">Automatic Refill</strong><span id="spec-1-d">Starts gently before your tank runs low</span></div>
+      <div class="spec-item"><strong id="spec-2-t">Overflow Prevention</strong><span id="spec-2-d">Stops cleanly at full capacity every time</span></div>
+      <div class="spec-item"><strong id="spec-3-t">Pump Protection</strong><span id="spec-3-d">Dry-run safeguard extends motor life</span></div>
+      <div class="spec-item"><strong id="spec-4-t">3–5 Year Warranty</strong><span id="spec-4-d">Insured doorstep delivery across India</span></div>
     </div>
   </div>
 
@@ -100,14 +100,14 @@
     <div class="wrap">
       <div class="collection-head" data-reveal>
         <div>
-          <div class="kicker">The Lineup</div>
-          <h2 class="h2">Engineered for quiet reliability.</h2>
+          <div class="kicker" id="col-kicker">The Lineup</div>
+          <h2 class="h2" id="col-heading">Engineered for quiet reliability.</h2>
         </div>
         <div class="tabs">
-          <button class="tab active" data-filter="all" onclick="filterProducts('all', this)">All</button>
-          <button class="tab" data-filter="edition" onclick="filterProducts('edition', this)">Home &amp; Villa</button>
-          <button class="tab" data-filter="collection" onclick="filterProducts('collection', this)">Estate</button>
-          <button class="tab" data-filter="accessory" onclick="filterProducts('accessory', this)">Care</button>
+          <button class="tab active" data-filter="all" id="col-tab-all" onclick="filterProducts('all', this)">All</button>
+          <button class="tab" data-filter="edition" id="col-tab-edition" onclick="filterProducts('edition', this)">Home &amp; Villa</button>
+          <button class="tab" data-filter="collection" id="col-tab-collection" onclick="filterProducts('collection', this)">Estate</button>
+          <button class="tab" data-filter="accessory" id="col-tab-accessory" onclick="filterProducts('accessory', this)">Care</button>
         </div>
       </div>
 
@@ -123,12 +123,12 @@
       <div class="demo3d-grid">
         <div class="demo3d-canvas-wrap" data-reveal>
           <canvas id="showcase-3d-canvas" aria-label="Interactive 3D product viewer"></canvas>
-          <span class="demo3d-hint">Drag 360° to inspect finish &amp; form</span>
+          <span class="demo3d-hint" id="demo3d-hint">Drag 360° to inspect finish &amp; form</span>
         </div>
         <div class="demo3d-controls" data-reveal>
-          <div class="kicker">Interactive 3D Demo</div>
-          <h2 class="h2" style="margin-bottom:14px">Inspect every angle before it arrives.</h2>
-          <p class="sub" style="margin-top:0;margin-bottom:26px">Rotate each edition, preview real surface finishes, and see how cleanly it sits on your wall or rooftop tank.</p>
+          <div class="kicker" id="demo3d-kicker">Interactive 3D Demo</div>
+          <h2 class="h2" id="demo3d-heading" style="margin-bottom:14px">Inspect every angle before it arrives.</h2>
+          <p class="sub" id="demo3d-sub" style="margin-top:0;margin-bottom:26px">Rotate each edition, preview real surface finishes, and see how cleanly it sits on your wall or rooftop tank.</p>
 
           <div class="demo-label">Edition</div>
           <div class="demo-pills" id="demo-edition-pills">
@@ -168,35 +168,35 @@
         <div class="stage-hint">Drag to rotate · Click a step</div>
       </div>
       <div data-reveal>
-        <div class="kicker">How It Works</div>
-        <h2 class="serif">Designed to be installed once and never worried about again.</h2>
+        <div class="kicker" id="how-kicker">How It Works</div>
+        <h2 class="serif" id="how-heading">Designed to be installed once and never worried about again.</h2>
         <div class="ocean-list">
           <button type="button" class="ocean-row" onclick="setSpatialStage(0)">
             <div class="ocean-num">01</div>
             <div>
-              <strong>Detects low level early</strong>
-              <p>Before the morning rush drops your reserve too far, AquaControl calmly prepares to replenish your rooftop tank.</p>
+              <strong id="how-1-t">Detects low level early</strong>
+              <p id="how-1-d">Before the morning rush drops your reserve too far, AquaControl calmly prepares to replenish your rooftop tank.</p>
             </div>
           </button>
           <button type="button" class="ocean-row active" onclick="setSpatialStage(1)">
             <div class="ocean-num">02</div>
             <div>
-              <strong>Quiet automatic refill</strong>
-              <p>Water flows smoothly up to your overhead tank while the controller balances every cycle — zero manual switches.</p>
+              <strong id="how-2-t">Quiet automatic refill</strong>
+              <p id="how-2-d">Water flows smoothly up to your overhead tank while the controller balances every cycle — zero manual switches.</p>
             </div>
           </button>
           <button type="button" class="ocean-row" onclick="setSpatialStage(2)">
             <div class="ocean-num">03</div>
             <div>
-              <strong>Zero rooftop overflow</strong>
-              <p>Clean shutoff the moment your tank reaches full protects your terrace walls, stops water waste, and trims utility bills.</p>
+              <strong id="how-3-t">Zero rooftop overflow</strong>
+              <p id="how-3-d">Clean shutoff the moment your tank reaches full protects your terrace walls, stops water waste, and trims utility bills.</p>
             </div>
           </button>
           <button type="button" class="ocean-row" onclick="setSpatialStage(3)">
             <div class="ocean-num">04</div>
             <div>
-              <strong>Dry-run motor safeguard</strong>
-              <p>If ground source water runs low, filling pauses immediately to protect your pump — with a gentle calm alert on your phone.</p>
+              <strong id="how-4-t">Dry-run motor safeguard</strong>
+              <p id="how-4-d">If ground source water runs low, filling pauses immediately to protect your pump — with a gentle calm alert on your phone.</p>
             </div>
           </button>
         </div>
@@ -217,21 +217,21 @@
     <div class="wrap">
       <div class="service-grid" id="service-grid">
         <div class="service-block" id="sec-track-block" data-reveal>
-          <div class="kicker">Order Status</div>
-          <h3>Track your delivery</h3>
-          <p class="muted">Enter your order reference (e.g. <span class="mono">AQC-WEB-2026-AB12</span>) and email address for live dispatch status.</p>
+          <div class="kicker" id="track-kicker">Order Status</div>
+          <h3 id="track-heading">Track your delivery</h3>
+          <p class="muted" id="track-sub">Enter your order reference (e.g. <span class="mono">AQC-WEB-2026-AB12</span>) and email address for live dispatch status.</p>
           <form onsubmit="trackOrder(event)">
             <div class="field"><label>Order number</label><input id="track-num" placeholder="AQC-WEB-2026-XXXX" required /></div>
             <div class="field"><label>Email address</label><input id="track-email" type="email" placeholder="you@example.com" required /></div>
-            <button type="submit" class="btn btn-dark">Check status</button>
+            <button type="submit" class="btn btn-dark" id="track-btn">Check status</button>
           </form>
           <div id="track-result"></div>
         </div>
 
         <div class="service-block" id="concierge" data-reveal>
-          <div class="kicker">Consultation</div>
-          <h3>Need help choosing a fit?</h3>
-          <p class="muted">Managing multiple overhead tanks, an independent villa, or an apartment community? Request a callback from our team.</p>
+          <div class="kicker" id="con-kicker">Consultation</div>
+          <h3 id="con-heading">Need help choosing a fit?</h3>
+          <p class="muted" id="con-sub">Managing multiple overhead tanks, an independent villa, or an apartment community? Request a callback from our team.</p>
           <form onsubmit="submitInquiry(event)">
             <div class="field-row">
               <div class="field"><label>Full name</label><input id="inq-name" required /></div>
@@ -239,7 +239,7 @@
             </div>
             <div class="field"><label>Email address</label><input id="inq-email" type="email" required /></div>
             <div class="field"><label>Message</label><textarea id="inq-msg" rows="3" placeholder="Tell us about your home or number of overhead tanks" required></textarea></div>
-            <button type="submit" class="btn btn-outline">Request callback</button>
+            <button type="submit" class="btn btn-outline" id="con-btn">Request callback</button>
           </form>
           <div id="inq-result"></div>
         </div>
@@ -251,12 +251,12 @@
   <div class="nl-band" id="sec-newsletter" data-section-id="newsletter">
     <div class="nl-inner">
       <div>
-        <h3>Stay in the loop</h3>
-        <p>Seasonal editions, care guides, and private offers.</p>
+        <h3 id="nl-heading">Stay in the loop</h3>
+        <p id="nl-sub">Seasonal editions, care guides, and private offers.</p>
       </div>
       <form class="nl-form" onsubmit="subscribeNewsletter(event)">
         <input id="nl-email" type="email" placeholder="Email address" required />
-        <button type="submit" class="btn btn-dark">Subscribe</button>
+        <button type="submit" class="btn btn-dark" id="nl-btn">Subscribe</button>
       </form>
     </div>
   </div>

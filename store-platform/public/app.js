@@ -50,37 +50,122 @@ function toggleMobileMenu() {
 }
 
 function applySiteSettings(s) {
-  const setText = (id, val) => { const el = document.getElementById(id); if (el && val) el.textContent = val; };
+  const setText = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined && val !== "") el.textContent = val; };
+  const setLink = (id, text, href) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (text) el.textContent = text;
+    if (href) el.href = href;
+  };
   const setShow = (id, flag) => { const el = document.getElementById(id); if (el) el.style.display = flag === "0" ? "none" : ""; };
 
-  setText("announcement-bar", s.announcement);
+  // Global Theme Colors
+  if (s.theme_accent_color) document.documentElement.style.setProperty("--water", s.theme_accent_color);
+  if (s.theme_ocean_color) document.documentElement.style.setProperty("--ocean", s.theme_ocean_color);
+
+  // Announcement bar styling + text
+  const ann = document.getElementById("announcement-bar");
+  if (ann) {
+    if (s.announcement) ann.textContent = s.announcement;
+    if (s.announcement_bg) ann.style.background = s.announcement_bg;
+    if (s.announcement_color) ann.style.color = s.announcement_color;
+  }
+
+  // Header brand + nav links + Bag label
   setText("header-brand", s.brand_name);
   setText("footer-brand", s.brand_name);
+  setText("header-bag-label", s.header_bag_label);
+  setLink("nav-link-1", s.nav_link_1_text, s.nav_link_1_href);
+  setLink("nav-link-2", s.nav_link_2_text, s.nav_link_2_href);
+  setLink("nav-link-3", s.nav_link_3_text, s.nav_link_3_href);
+  setLink("nav-link-4", s.nav_link_4_text, s.nav_link_4_href);
+
+  // Hero
   setText("hero-eyebrow", s.hero_eyebrow);
   setText("hero-title", s.hero_title);
   setText("hero-subtitle", s.hero_subtitle);
+  if (s.hero_image_url) {
+    const hm = document.getElementById("hero-media");
+    if (hm) hm.style.backgroundImage = `url("${s.hero_image_url}")`;
+  }
+  setLink("hero-cta-primary", s.hero_cta_primary_text, s.hero_cta_primary_link);
+  setLink("hero-cta-secondary", s.hero_cta_secondary_text, s.hero_cta_secondary_link);
+
+  // Spec strip (all 4 cards)
+  for (let i = 1; i <= 4; i++) {
+    setText(`spec-${i}-t`, s[`spec_${i}_title`]);
+    setText(`spec-${i}-d`, s[`spec_${i}_desc`]);
+  }
+
+  // Collection headings & tab labels
+  setText("col-kicker", s.col_kicker);
+  setText("col-heading", s.col_heading);
+  setText("col-tab-all", s.col_tab_all);
+  setText("col-tab-edition", s.col_tab_edition);
+  setText("col-tab-collection", s.col_tab_collection);
+  setText("col-tab-accessory", s.col_tab_accessory);
+
+  // 3D Product Turntable Demo section
+  setText("demo3d-kicker", s.demo3d_kicker);
+  setText("demo3d-heading", s.demo3d_heading);
+  setText("demo3d-sub", s.demo3d_sub);
+  setText("demo3d-hint", s.demo3d_hint);
+  if (showcaseViewer) {
+    if (s.demo3d_default_edition) showcaseViewer.setEdition(s.demo3d_default_edition);
+    if (s.demo3d_default_finish) showcaseViewer.setFinish(s.demo3d_default_finish);
+  }
+
+  // 3D How It Works Cutaway (all 4 steps)
+  setText("how-kicker", s.how_kicker);
+  setText("how-heading", s.how_heading);
+  for (let i = 1; i <= 4; i++) {
+    setText(`how-${i}-t`, s[`how_${i}_title`]);
+    setText(`how-${i}-d`, s[`how_${i}_desc`]);
+  }
+
+  // Statement quote + background style
   setText("statement-quote", s.statement_quote);
   setText("statement-cite", s.statement_cite);
+  const stSec = document.getElementById("sec-statement");
+  if (stSec && s.statement_theme) {
+    if (s.statement_theme === "ocean") {
+      stSec.style.background = "var(--ocean)";
+      stSec.style.color = "#fff";
+      document.getElementById("statement-quote").style.color = "#fff";
+    } else if (s.statement_theme === "white") {
+      stSec.style.background = "#ffffff";
+      stSec.style.color = "var(--ink)";
+      document.getElementById("statement-quote").style.color = "var(--ink)";
+    } else {
+      stSec.style.background = "var(--paper)";
+      stSec.style.color = "var(--ink)";
+      document.getElementById("statement-quote").style.color = "var(--ink)";
+    }
+  }
+
+  // Tracking & Consultation
+  setText("track-kicker", s.track_kicker);
+  setText("track-heading", s.track_heading);
+  setText("track-sub", s.track_sub);
+  setText("track-btn", s.track_btn);
+  setText("con-kicker", s.con_kicker);
+  setText("con-heading", s.con_heading);
+  setText("con-sub", s.con_sub);
+  setText("con-btn", s.con_btn);
+
+  // Newsletter
+  setText("nl-heading", s.nl_heading);
+  setText("nl-sub", s.nl_sub);
+  setText("nl-btn", s.nl_btn);
+  const nlIn = document.getElementById("nl-email");
+  if (nlIn && s.nl_placeholder) nlIn.placeholder = s.nl_placeholder;
+
+  // Footer
   setText("footer-tagline", s.footer_tagline);
   setText("footer-email", s.support_email);
   setText("footer-phone", s.support_phone);
   setText("footer-address", s.footer_address);
   setText("footer-copyright", s.footer_copyright);
-
-  if (s.hero_image_url) {
-    const hm = document.getElementById("hero-media");
-    if (hm) hm.style.backgroundImage = `url("${s.hero_image_url}")`;
-  }
-  const c1 = document.getElementById("hero-cta-primary");
-  if (c1) {
-    if (s.hero_cta_primary_text) c1.textContent = s.hero_cta_primary_text;
-    if (s.hero_cta_primary_link) c1.href = s.hero_cta_primary_link;
-  }
-  const c2 = document.getElementById("hero-cta-secondary");
-  if (c2) {
-    if (s.hero_cta_secondary_text) c2.textContent = s.hero_cta_secondary_text;
-    if (s.hero_cta_secondary_link) c2.href = s.hero_cta_secondary_link;
-  }
 
   // Hero height & alignment layout
   const hero = document.querySelector(".hero");
