@@ -92,7 +92,7 @@
     <button class="nav-btn" onclick="loadTab('users', this)">Customers</button>
     <button class="nav-btn" onclick="loadTab('promos', this)">Promo Codes</button>
     <div class="nav-group">Website Builder</div>
-    <a href="/store-admin/editor" class="nav-btn" style="display:block;text-decoration:none;background:#e0f2fe;color:#0284c7;margin-bottom:6px">✦ Customize Theme ↗</a>
+    <a href="/store-admin/editor?page=home" id="sidebar-designer-link" class="nav-btn" style="display:block;text-decoration:none;background:#e0f2fe;color:#0284c7;margin-bottom:6px">✦ Customize Theme ↗</a>
     <button class="nav-btn" onclick="loadTab('cms', this)">Sections &amp; Layout</button>
     <button class="nav-btn" onclick="loadTab('seo', this)">SEO &amp; Meta</button>
     <div class="nav-group">Operations</div>
@@ -108,7 +108,10 @@
   <main>
     <header>
       <h1 id="page-title">Overview</h1>
-      <span class="db-pill">● Isolated Store DB</span>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <a href="/store-admin/editor?page=home" id="header-designer-btn" class="btn" style="background:#e0f2fe;color:#0284c7;border-color:#bae6fd">✦ Design this page ↗</a>
+        <span class="db-pill">● Isolated Store DB</span>
+      </div>
     </header>
     <div id="view">Loading…</div>
   </main>
@@ -136,9 +139,38 @@
       return data;
     }
 
+    function updateDesignerContext(tab, firstProductSlug) {
+      let href = "/store-admin/editor?page=home";
+      let label = "✦ Design home page ↗";
+      if (tab === "products") {
+        href = firstProductSlug ? `/store-admin/editor?page=product:${encodeURIComponent(firstProductSlug)}` : "/store-admin/editor?page=home&section=collection";
+        label = "✦ Design product page ↗";
+      } else if (tab === "promos") {
+        href = "/store-admin/editor?page=home&section=announcement";
+        label = "✦ Design promo banner ↗";
+      } else if (tab === "orders") {
+        href = "/store-admin/editor?page=home&section=track_concierge";
+        label = "✦ Design order tracker ↗";
+      } else if (tab === "inquiries") {
+        href = "/store-admin/editor?page=home&section=newsletter";
+        label = "✦ Design inquiry section ↗";
+      } else if (tab === "seo") {
+        href = "/store-admin/editor?page=home&mode=theme";
+        label = "✦ Edit theme & SEO ↗";
+      } else if (tab === "cms") {
+        href = "/store-admin/editor?page=home&section=hero";
+        label = "✦ Open live designer ↗";
+      }
+      const sLink = document.getElementById("sidebar-designer-link");
+      const hBtn = document.getElementById("header-designer-btn");
+      if (sLink) sLink.href = href;
+      if (hBtn) { hBtn.href = href; hBtn.textContent = label; }
+    }
+
     async function loadTab(tab, btn) {
       document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
+      updateDesignerContext(tab);
       const titles = {
         overview: "Overview", products: "Products", orders: "Orders", users: "Store Customers",
         promos: "Promo Codes", cms: "Sections & Layout", seo: "SEO & Meta Settings",
@@ -184,6 +216,7 @@
 
     async function renderProducts(v) {
       const d = await api("/api/store-admin/products");
+      if (d.products && d.products.length) updateDesignerContext("products", d.products[0].slug);
       v.innerHTML = `
         <div class="card"><h3>Add Product</h3>
           <form onsubmit="addProduct(event)">
@@ -206,7 +239,7 @@
             <td><input type="number" value="${Math.round(p.price_cents / 100)}" style="width:108px" id="pr-${p.id}"/></td>
             <td><input type="number" value="${p.stock_qty}" style="width:72px" id="st-${p.id}"/></td>
             <td><span class="pill ${p.is_active ? "pill-ok" : "pill-err"}">${p.is_active ? "Active" : "Hidden"}</span></td>
-            <td style="display:flex;gap:6px"><button class="btn" onclick="saveProd('${p.id}', ${p.is_active})">Save</button><button class="btn" onclick="toggleProd('${p.id}', ${p.is_active ? 0 : 1})">${p.is_active ? "Hide" : "Show"}</button></td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn" style="background:#e0f2fe;color:#0284c7;border-color:#bae6fd" href="/store-admin/editor?page=product:${encodeURIComponent(p.slug)}">Design ↗</a><button class="btn" onclick="saveProd('${p.id}', ${p.is_active})">Save</button><button class="btn" onclick="toggleProd('${p.id}', ${p.is_active ? 0 : 1})">${p.is_active ? "Hide" : "Show"}</button></td>
           </tr>`).join("")}</tbody></table></div>`;
     }
     async function addProduct(e) {

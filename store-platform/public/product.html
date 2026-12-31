@@ -294,7 +294,41 @@
         edition: p.slug,
         finish: selectedFinish,
       });
+
+      // Apply saved global Product Page layout settings from Store Admin
+      try {
+        const bs = await (await fetch("/api/store/bootstrap")).json();
+        const s = bs.settings || {};
+        if (s.pdp_default_view === "photo") setMode("photo");
+        const specs = document.querySelector(".meta-table");
+        if (specs && s.pdp_show_specs === "0") specs.style.display = "none";
+        const acc = document.querySelector(".accordions");
+        if (acc && s.pdp_show_accordions === "0") acc.style.display = "none";
+        const rel = document.querySelector(".related");
+        if (rel && s.pdp_show_related === "0") rel.style.display = "none";
+      } catch {}
     }
+
+    // Live preview updates from context-aware Store Admin Theme Editor
+    window.addEventListener("message", (ev) => {
+      if (!ev.data || ev.data.type !== "AQC_PDP_PREVIEW") return;
+      const p = ev.data.product;
+      const s = ev.data.settings || {};
+      if (p) {
+        const set = (sel, txt) => { const el = document.querySelector(sel); if (el && txt !== undefined) el.textContent = txt; };
+        set(".pdp-info h1", p.name);
+        set(".pdp-sub", p.subtitle);
+        set(".pdp-desc", p.description);
+        set(".pdp-price", fmtInr(p.price_cents));
+      }
+      if (s.pdp_default_view === "photo" || s.pdp_default_view === "3d") setMode(s.pdp_default_view);
+      const specs = document.querySelector(".meta-table");
+      if (specs) specs.style.display = s.pdp_show_specs === "0" ? "none" : "";
+      const acc = document.querySelector(".accordions");
+      if (acc) acc.style.display = s.pdp_show_accordions === "0" ? "none" : "";
+      const rel = document.querySelector(".related");
+      if (rel) rel.style.display = s.pdp_show_related === "0" ? "none" : "";
+    });
 
     load();
   </script>

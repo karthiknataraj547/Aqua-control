@@ -97,7 +97,9 @@
   <header class="topbar">
     <div class="tb-left">
       <a href="/store-admin" class="btn">← Exit</a>
-      <span class="tb-title">AquaControl Theme Editor</span>
+      <select id="page-selector" class="btn" style="font-weight:600;min-width:190px" onchange="switchEditorPage(this.value)">
+        <option value="home">Home page</option>
+      </select>
       <span class="status-pill" id="save-pill">Published</span>
     </div>
     <div class="tb-center">
@@ -157,6 +159,9 @@
     let historyIdx = -1;
     let mode = "sections";
     let editingSection = null;
+    let activePage = "home";
+    let allProducts = [];
+    let activeProductDraft = null;
 
     function getOrder() {
       try {
@@ -187,9 +192,49 @@
 
     function sendPreview(scrollAnchor) {
       const frame = document.getElementById("preview-frame");
-      if (frame?.contentWindow) {
-        frame.contentWindow.postMessage({ type: "AQC_CMS_PREVIEW", settings: draft, scrollTo: scrollAnchor || null }, "*");
+      if (!frame?.contentWindow) return;
+      if (activePage.startsWith("product:") && activeProductDraft) {
+        frame.contentWindow.postMessage({
+          type: "AQC_PDP_PREVIEW",
+          product: activeProductDraft,
+          settings: draft,
+        }, "*");
+        return;
       }
+      frame.contentWindow.postMessage({ type: "AQC_CMS_PREVIEW", settings: draft, scrollTo: scrollAnchor || null }, "*");
+    }
+
+    function setPdpField(field, val) {
+      if (!activeProductDraft) return;
+      activeProductDraft[field] = val;
+      document.getElementById("save-pill").textContent = "Unsaved changes";
+      document.getElementById("save-pill").classList.add("dirty");
+      document.getElementById("btn-save").disabled = false;
+      sendPreview();
+    }
+
+    function switchEditorPage(pageKey, initialSection) {
+      activePage = pageKey || "home";
+      editingSection = initialSection && activePage === "home" ? initialSection : null;
+      const sel = document.getElementById("page-selector");
+      if (sel && sel.value !== activePage) sel.value = activePage;
+
+      const frame = document.getElementById("preview-frame");
+      if (activePage.startsWith("product:")) {
+        const slug = activePage.slice(8);
+        const found = allProducts.find((p) => p.slug === slug);
+        activeProductDraft = found ? JSON.parse(JSON.stringify(found)) : null;
+        frame.src = `/products/${encodeURIComponent(slug)}?preview=1`;
+      } else {
+        activeProductDraft = null;
+        frame.src = "/?preview=1";
+      }
+      const url = new URL(location.href);
+      url.searchParams.set("page", activePage);
+      if (initialSection) url.searchParams.set("section", initialSection);
+      else url.searchParams.delete("section");
+      window.history.replaceState({}, "", url.toString());
+      renderSidebar();
     }
 
     function setKey(k, v, anchor) {
@@ -345,6 +390,25 @@
         return;
       }
 
+      if (activePage.startsWith("product:") && activeProductDraft && mode === "sections") {
+        const p = activeProductDraft;
+        head.innerHTML = `<span>${p.name}</span><a href="/products/${p.slug}" target="_blank" style="font-size:11.5px;color:#0284c7;text-decoration:none">Open ↗</a>`;
+        body.innerHTML = `
+          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;margin-bottom:8px">Product Content</div>
+          <div class="field"><label>Product Title</label><input value="${esc(p.name)}" oninput="setPdpField('name', this.value)" /></div>
+          <div class="field"><label>Subtitle</label><input value="${esc(p.subtitle)}" oninput="setPdpField('subtitle', this.value)" /></div>
+          <div class="field"><label>Full Description</label><textarea rows="4" oninput="setPdpField('description', this.value)">${esc(p.description)}</textarea></div>
+          <div class="field"><label>Price (INR)</label><input type="number" value="${Math.round(Number(p.price_cents || 0) / 100)}" oninput="setPdpField('price_cents', Math.max(100, Number(this.value||0)*100))" /></div>
+          <div class="field"><label>Warranty Label</label><input value="${esc(p.warranty_text)}" oninput="setPdpField('warranty_text', this.value)" /></div>
+          <div class="field"><label>Stock Quantity</label><input type="number" value="${Number(p.stock_qty || 0)}" oninput="setPdpField('stock_qty', Math.max(0, Number(this.value||0)))" /></div>
+          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;margin:16px 0 8px">Product Page Layout</div>
+          ${fieldSelect("pdp_default_view", "Default media view", [["3d","Interactive 3D View"],["photo","Studio Photo"]])}
+          <label class="field-toggle"><span>Show specifications table</span><input type="checkbox" ${draft.pdp_show_specs !== "0" ? "checked" : ""} onchange="setKey('pdp_show_specs', this.checked ? '1' : '0')" /></label>
+          <label class="field-toggle"><span>Show care &amp; delivery accordions</span><input type="checkbox" ${draft.pdp_show_accordions !== "0" ? "checked" : ""} onchange="setKey('pdp_show_accordions', this.checked ? '1' : '0')" /></label>
+          <label class="field-toggle"><span>Show related editions</span><input type="checkbox" ${draft.pdp_show_related !== "0" ? "checked" : ""} onchange="setKey('pdp_show_related', this.checked ? '1' : '0')" /></label>`;
+        return;
+      }
+
       if (editingSection) return renderInspector(editingSection);
 
       head.innerHTML = `<span>Home page</span><span style="font-size:11px;color:#6d7175">Reorder or edit</span>`;
@@ -386,7 +450,29 @@
         body: JSON.stringify(draft),
       });
       if (res.status === 401) { location.href = "/store-admin/login"; return; }
-      if (res.ok) {
+
+      let prodOk = true;
+      if (activePage.startsWith("product:") && activeProductDraft) {
+        const pRes = await fetch(`/api/store-admin/products/${encodeURIComponent(activeProductDraft.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: activeProductDraft.name,
+            subtitle: activeProductDraft.subtitle,
+            description: activeProductDraft.description,
+            warrantyText: activeProductDraft.warranty_text,
+            priceInr: Math.round(Number(activeProductDraft.price_cents) / 100),
+            stockQty: Number(activeProductDraft.stock_qty),
+          }),
+        });
+        prodOk = pRes.ok;
+        if (prodOk) {
+          const i = allProducts.findIndex((x) => x.id === activeProductDraft.id);
+          if (i !== -1) allProducts[i] = JSON.parse(JSON.stringify(activeProductDraft));
+        }
+      }
+
+      if (res.ok && prodOk) {
         savedSnapshot = JSON.parse(JSON.stringify(draft));
         btn.textContent = "Save & Publish";
         syncDirty();
@@ -397,15 +483,35 @@
     }
 
     async function init() {
-      const res = await fetch("/api/store-admin/settings");
-      if (res.status === 401) { location.href = "/store-admin/login"; return; }
-      const d = await res.json();
+      const [sRes, pRes] = await Promise.all([
+        fetch("/api/store-admin/settings"),
+        fetch("/api/store-admin/products"),
+      ]);
+      if (sRes.status === 401 || pRes.status === 401) { location.href = "/store-admin/login"; return; }
+      const d = await sRes.json();
+      const pd = await pRes.json();
+      allProducts = pd.products || [];
+
+      const sel = document.getElementById("page-selector");
+      sel.innerHTML =
+        `<option value="home">Home page</option>` +
+        allProducts.map((p) => `<option value="product:${p.slug}">Product: ${p.name}</option>`).join("");
+
       savedSnapshot = JSON.parse(JSON.stringify(d.settings || {}));
       if (!savedSnapshot.sections_order) savedSnapshot.sections_order = JSON.stringify(DEFAULT_ORDER);
       draft = JSON.parse(JSON.stringify(savedSnapshot));
       pushHistory();
-      renderSidebar();
-      document.getElementById("preview-frame").addEventListener("load", () => sendPreview());
+
+      const params = new URLSearchParams(location.search);
+      const reqPage = params.get("page") || "home";
+      const reqSection = params.get("section") || null;
+      const reqMode = params.get("mode") || "sections";
+      mode = reqMode === "theme" ? "theme" : "sections";
+      document.getElementById("tab-sections").classList.toggle("active", mode === "sections");
+      document.getElementById("tab-theme").classList.toggle("active", mode === "theme");
+
+      document.getElementById("preview-frame").addEventListener("load", () => sendPreview(reqSection));
+      switchEditorPage(reqPage, reqSection);
     }
 
     init();
