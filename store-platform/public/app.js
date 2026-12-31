@@ -84,7 +84,7 @@ async function loadCurrentUser() {
 
 function filterProducts(cat, btn) {
   state.filter = cat;
-  document.querySelectorAll(".filter-row .pill").forEach((p) => p.classList.remove("active"));
+  document.querySelectorAll(".tabs .tab").forEach((p) => p.classList.remove("active"));
   btn.classList.add("active");
   renderProducts();
 }
@@ -96,43 +96,39 @@ function renderProducts() {
     : state.products.filter((p) => p.category === state.filter);
 
   if (!list.length) {
-    grid.innerHTML = `<p style="color:var(--ink-dim)">No editions in this category yet.</p>`;
+    grid.innerHTML = `<p style="color:var(--ink-3)">No editions in this category yet.</p>`;
     return;
   }
 
   grid.innerHTML = list
     .map((p) => {
-      const defFinish = state.selectedFinish[p.id] || (p.finishes && p.finishes[0]) || "Obsidian Matte";
+      const defFinish = state.selectedFinish[p.id] || (p.finishes && p.finishes[0]) || "Pearl White";
       const out = p.stock_qty <= 0;
       return `
-      <article class="product-card" data-reveal="1">
-        <div class="product-media" onclick="openQuickView('${p.id}')" style="cursor:pointer">
+      <article class="product-card">
+        <div class="product-media" onclick="openQuickView('${p.id}')">
           <img src="${p.image_url}" alt="${p.name}" loading="lazy" />
-          ${p.is_featured ? `<span class="product-tag">Signature</span>` : ""}
+          ${p.is_featured ? `<span class="product-badge">Featured</span>` : ""}
         </div>
-        <div class="product-body">
-          <div class="product-title">${p.name}</div>
-          <div class="product-sub">${p.subtitle}</div>
-          <div class="price-row">
+        <div class="product-meta">
+          <div>
+            <div class="product-title">${p.name}</div>
+            <div class="product-sub">${p.subtitle}</div>
+          </div>
+          <div class="product-pricing">
             <span class="price">${fmtInr(p.price_cents)}</span>
             ${p.compare_at_cents && p.compare_at_cents > p.price_cents ? `<span class="compare">${fmtInr(p.compare_at_cents)}</span>` : ""}
           </div>
-          <div style="font-size:11.5px;color:var(--ink-muted)">
-            ${out ? "Temporarily out of stock" : `${p.warranty_text || "Care Warranty Included"} · ${defFinish}`}
-          </div>
-          <div class="card-actions">
-            <button class="btn btn-primary btn-sm" ${out ? "disabled" : ""} onclick="addToCart('${p.id}', '${defFinish}')">
-              ${out ? "Waitlist" : "Add to Bag"}
-            </button>
-            <button class="btn btn-ghost btn-sm" onclick="openQuickView('${p.id}')">Details</button>
-          </div>
+        </div>
+        <div class="product-footer">
+          <button class="product-link" ${out ? "disabled" : ""} onclick="addToCart('${p.id}', '${defFinish}')">
+            ${out ? "Out of stock" : "Add to bag"}
+          </button>
+          <button class="product-link product-link-muted" onclick="openQuickView('${p.id}')">View details</button>
         </div>
       </article>`;
     })
     .join("");
-
-  grid.querySelectorAll(".product-card").forEach((el) => el.classList.add("in"));
-  if (window.bindCardTilt) window.bindCardTilt();
 }
 
 function openQuickView(id) {
@@ -143,15 +139,15 @@ function openQuickView(id) {
     <div class="qv-grid">
       <img src="${p.image_url}" alt="${p.name}" />
       <div>
-        <div class="eyebrow" style="margin-bottom:10px">${p.category.toUpperCase()}</div>
+        <div class="kicker" style="margin-bottom:10px">${p.category.toUpperCase()}</div>
         <h2 class="serif" style="font-size:36px;line-height:1.05">${p.name}</h2>
-        <p style="color:var(--ink-dim);font-size:13.5px;margin:8px 0 14px">${p.subtitle}</p>
+        <p style="color:var(--ink-2);font-size:13.5px;margin:8px 0 14px">${p.subtitle}</p>
         <div class="price-row" style="margin-bottom:14px">
           <span class="price" style="font-size:28px">${fmtInr(p.price_cents)}</span>
           ${p.compare_at_cents ? `<span class="compare">${fmtInr(p.compare_at_cents)}</span>` : ""}
         </div>
-        <p style="font-size:13.5px;color:#d6ccbe;line-height:1.6">${p.description}</p>
-        <div style="margin-top:16px;font-size:11px;letter-spacing:0.12em;color:var(--ink-dim);text-transform:uppercase">Select Finish</div>
+        <p style="font-size:13.5px;color:var(--ink-2);line-height:1.6">${p.description}</p>
+        <div style="margin-top:16px;font-size:11px;letter-spacing:0.12em;color:var(--ink-3);text-transform:uppercase;font-weight:600">Select Finish</div>
         <div class="finish-pills">
           ${(p.finishes || ["Obsidian Matte"])
             .map(
@@ -162,8 +158,8 @@ function openQuickView(id) {
         <ul class="highlight-list">
           ${(p.highlights || []).map((h) => `<li>${h}</li>`).join("")}
         </ul>
-        <button class="btn btn-primary" style="width:100%" ${p.stock_qty <= 0 ? "disabled" : ""} onclick="addToCart('${p.id}', state.selectedFinish['${p.id}'] || '${finish}'); openCart();">
-          ${p.stock_qty <= 0 ? "Out of Stock" : "Add to Bag"}
+        <button class="btn btn-dark" style="width:100%" ${p.stock_qty <= 0 ? "disabled" : ""} onclick="addToCart('${p.id}', state.selectedFinish['${p.id}'] || '${finish}'); openCart();">
+          ${p.stock_qty <= 0 ? "Out of stock" : "Add to bag"}
         </button>
       </div>
     </div>`;
@@ -215,7 +211,7 @@ function cartTotals() {
 function renderCart() {
   const wrap = document.getElementById("cart-items");
   if (!state.cart.length) {
-    wrap.innerHTML = `<p style="color:var(--ink-dim);padding:32px 0;text-align:center">Your bag is currently empty.</p>`;
+    wrap.innerHTML = `<p style="color:var(--ink-3);padding:32px 0;text-align:center">Your bag is currently empty.</p>`;
   } else {
     wrap.innerHTML = state.cart
       .map((it, idx) => {
@@ -226,14 +222,14 @@ function renderCart() {
           <img src="${p.image_url}" alt="${p.name}" />
           <div>
             <div style="font-weight:700;font-size:14px">${p.name}</div>
-            <div style="font-size:12px;color:var(--ink-dim)">${it.finish}</div>
+            <div style="font-size:12px;color:var(--ink-3)">${it.finish}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
               <div class="qty-row">
                 <button class="qty-btn" onclick="updateQty(${idx}, -1)">−</button>
                 <span style="font-size:13px">${it.qty}</span>
                 <button class="qty-btn" onclick="updateQty(${idx}, 1)">+</button>
               </div>
-              <strong style="color:var(--amber-bright);font-size:14px">${fmtInr(p.price_cents * it.qty)}</strong>
+              <strong style="color:var(--ink);font-size:14px">${fmtInr(p.price_cents * it.qty)}</strong>
             </div>
           </div>
         </div>`;
@@ -313,7 +309,7 @@ function openCheckout() {
       <div class="field"><label>Delivery Notes (Optional)</label><input id="co-notes" placeholder="Preferred call window or gate instructions" /></div>
       <div class="summary-total"><span>Total Payable</span><span>${fmtInr(t.total)}</span></div>
       <div id="co-err"></div>
-      <button type="submit" class="btn btn-primary" style="width:100%">Place Order (${fmtInr(t.total)})</button>
+      <button type="submit" class="btn btn-dark" style="width:100%">Place order (${fmtInr(t.total)})</button>
     </form>`;
   showModal("checkout-modal");
 }
@@ -352,13 +348,13 @@ async function submitOrder(e) {
       <div style="text-align:center;padding:18px 8px">
         <div style="font-size:42px;color:var(--ok);margin-bottom:10px">✓</div>
         <h3 class="serif" style="font-size:32px;margin-bottom:8px">Thank you for your order.</h3>
-        <p style="color:var(--ink-dim);font-size:14px;margin-bottom:18px">Our white-glove team will confirm your delivery window shortly.</p>
-        <div class="glass-panel" style="padding:20px;margin-bottom:20px">
-          <div style="font-size:11px;letter-spacing:0.18em;color:var(--amber)">ORDER REFERENCE</div>
+        <p style="color:var(--ink-2);font-size:14px;margin-bottom:18px">Our delivery team will confirm your schedule shortly.</p>
+        <div style="background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px">
+          <div style="font-size:11px;letter-spacing:0.16em;color:var(--ink-3);font-weight:600">ORDER REFERENCE</div>
           <div class="mono" style="font-size:20px;font-weight:700;margin:6px 0">${data.order.orderNumber}</div>
-          <div style="font-size:13px;color:var(--ink-dim)">Total: ${fmtInr(data.order.totalCents)} · Status: ${data.order.fulfillmentStatus.toUpperCase()}</div>
+          <div style="font-size:13px;color:var(--ink-2)">Total: ${fmtInr(data.order.totalCents)} · Status: ${data.order.fulfillmentStatus.toUpperCase()}</div>
         </div>
-        <button class="btn btn-primary" onclick="closeAllOverlays()">Continue Browsing</button>
+        <button class="btn btn-dark" onclick="closeAllOverlays()">Continue browsing</button>
       </div>`;
   } catch (err) {
     errEl.innerHTML = `<div class="status-box status-err">${err.message}</div>`;
@@ -434,30 +430,30 @@ function renderAccountModal() {
     el.innerHTML = `
       <div style="margin-bottom:18px">
         <strong style="font-size:16px">${state.user.full_name}</strong>
-        <div style="font-size:13px;color:var(--ink-dim)">${state.user.email}</div>
+        <div style="font-size:13px;color:var(--ink-3)">${state.user.email}</div>
       </div>
-      <div style="font-size:11px;letter-spacing:0.16em;color:var(--amber);margin-bottom:10px">YOUR ORDERS</div>
+      <div style="font-size:11px;letter-spacing:0.14em;color:var(--ink-3);font-weight:600;margin-bottom:10px">YOUR ORDERS</div>
       ${state.orders.length
         ? state.orders
             .map(
               (o) => `
-          <div style="padding:12px 14px;border-radius:14px;background:var(--bg-soft);border:1px solid var(--border);margin-bottom:8px">
+          <div style="padding:12px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--line);margin-bottom:8px">
             <div style="display:flex;justify-content:space-between">
               <strong class="mono" style="font-size:13px">${o.order_number}</strong>
-              <span style="font-size:11px;color:var(--amber-bright);text-transform:uppercase">${o.fulfillment_status}</span>
+              <span style="font-size:11px;color:var(--water);font-weight:600;text-transform:uppercase">${o.fulfillment_status}</span>
             </div>
-            <div style="font-size:12px;color:var(--ink-dim);margin-top:4px">${fmtInr(o.total_cents)} ${o.tracking_number ? `· Tracking: ${o.tracking_number}` : ""}</div>
+            <div style="font-size:12px;color:var(--ink-3);margin-top:4px">${fmtInr(o.total_cents)} ${o.tracking_number ? `· Tracking: ${o.tracking_number}` : ""}</div>
           </div>`
             )
             .join("")
-        : `<p style="color:var(--ink-dim);font-size:13px;margin-bottom:14px">No orders placed yet.</p>`}
-      <button class="btn btn-ghost" style="width:100%;margin-top:12px" onclick="storeLogout()">Sign Out</button>`;
+        : `<p style="color:var(--ink-3);font-size:13px;margin-bottom:14px">No orders placed yet.</p>`}
+      <button class="btn btn-outline" style="width:100%;margin-top:12px" onclick="storeLogout()">Sign out</button>`;
     return;
   }
 
   const isReg = state.accountMode === "register";
   el.innerHTML = `
-    <p style="font-size:12.5px;color:var(--ink-dim);margin-bottom:16px">
+    <p style="font-size:12.5px;color:var(--ink-3);margin-bottom:16px">
       Dedicated storefront account for order history and saved delivery details.
     </p>
     <form onsubmit="submitStoreAuth(event)">
@@ -465,9 +461,9 @@ function renderAccountModal() {
       <div class="field"><label>Email Address</label><input id="au-email" type="email" required /></div>
       <div class="field"><label>Password (min 8 chars)</label><input id="au-pass" type="password" minlength="8" required /></div>
       <div id="au-err"></div>
-      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px">${isReg ? "Create Store Account" : "Sign In"}</button>
+      <button type="submit" class="btn btn-dark" style="width:100%;margin-top:8px">${isReg ? "Create store account" : "Sign in"}</button>
     </form>
-    <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:12px" onclick="state.accountMode='${isReg ? "login" : "register"}';renderAccountModal();">
+    <button class="btn btn-outline btn-sm" style="width:100%;margin-top:12px" onclick="state.accountMode='${isReg ? "login" : "register"}';renderAccountModal();">
       ${isReg ? "Already have a store account? Sign in" : "New here? Create a store account"}
     </button>`;
 }
