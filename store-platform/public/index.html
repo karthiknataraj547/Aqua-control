@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- SEO_META_START -->
   <title>AquaControl — Smart Overhead Tank Water Controller</title>
-  <meta name="description" content="Precision overhead tank water control for modern homes, villas, and estates. Automatic refill, overflow prevention, and dry-run pump protection." />
+  <meta name="description" content="Automatic refill, zero rooftop overflow, and dry-run pump protection for modern homes, villas, and multi-tank estates. Insured delivery across India." />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#061824" />
+  <!-- SEO_META_END -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -15,47 +19,72 @@
     Free doorstep delivery on all Smart Overhead Tank Controllers · Use code WELCOME10 for 10% off
   </div>
 
-  <!-- Crisp Liquid-Glass Navigation Bar -->
+  <!-- Refined Glass Flagship Header -->
   <div class="nav-wrap" id="nav-wrap">
     <nav class="nav">
-      <a class="brand" href="#top">
-        <span class="brand-dot"></span>
-        <span>AquaControl</span>
+      <a class="brand" href="#top" aria-label="AquaControl Home">
+        <svg class="brand-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" opacity="0.24"/>
+          <path d="M12 5.2C12 5.2 7 10.6 7 14.2a5 5 0 0 0 10 0c0-3.6-5-9-5-9Z" fill="#0284c7"/>
+        </svg>
+        <span id="header-brand">AquaControl</span>
       </a>
+
       <ul class="nav-links">
         <li><a href="#collection">Editions</a></li>
         <li><a href="#how">How It Works</a></li>
         <li><a href="#track">Track Order</a></li>
         <li><a href="#concierge">Support</a></li>
       </ul>
+
       <div class="nav-actions">
-        <button class="btn-text" id="account-btn" onclick="openAccountModal()">Account</button>
+        <button class="btn-text hide-mobile" id="account-btn" onclick="openAccountModal()">Account</button>
         <button class="btn btn-dark btn-sm" onclick="openCart()">
           Bag <span class="bag-count" id="bag-count">0</span>
         </button>
+        <button class="icon-btn mobile-menu-btn" onclick="toggleMobileMenu()" aria-label="Menu">≡</button>
       </div>
     </nav>
+    <div class="mobile-menu" id="mobile-menu">
+      <a href="#collection" onclick="toggleMobileMenu()">Editions</a>
+      <a href="#how" onclick="toggleMobileMenu()">How It Works</a>
+      <a href="#track" onclick="toggleMobileMenu()">Track Order</a>
+      <a href="#concierge" onclick="toggleMobileMenu()">Support</a>
+      <a href="javascript:void(0)" onclick="toggleMobileMenu();openAccountModal()">Account</a>
+    </div>
   </div>
 
-  <!-- Full-Bleed Architectural Hero -->
+  <!-- Elevated Full-Bleed Architectural Hero -->
   <header class="hero" id="top">
-    <div class="hero-media"></div>
+    <div class="hero-media" id="hero-media"></div>
     <div class="hero-scrim"></div>
-    <div class="hero-content">
+    <div class="hero-content" id="hero-content">
       <div class="hero-kicker" id="hero-eyebrow">SMART OVERHEAD TANK CONTROLLER</div>
       <h1 class="serif" id="hero-title">Your rooftop tank, effortlessly full.</h1>
       <p class="hero-sub" id="hero-subtitle">
         Never run dry in the morning or climb to check the roof again. AquaControl refills automatically, stops overflow cleanly, and protects your pump around the clock.
       </p>
       <div class="hero-actions">
-        <a href="#collection" class="btn btn-light">Shop Editions</a>
-        <a href="#how" class="btn btn-outline-light">See How It Works</a>
+        <a href="#collection" class="btn btn-light" id="hero-cta-primary">Shop Editions</a>
+        <a href="#how" class="btn btn-outline-light" id="hero-cta-secondary">See How It Works</a>
+      </div>
+      <div class="hero-footbar">
+        <div class="hero-editions">
+          <span>Editions</span>
+          <a href="#collection">Home</a>
+          <a href="#collection">Villa</a>
+          <a href="#collection">Estate</a>
+        </div>
+        <div class="hero-scroll-cue">
+          <span>Scroll to explore</span>
+          <span class="cue-line"></span>
+        </div>
       </div>
     </div>
   </header>
 
   <!-- Quiet Spec Bar -->
-  <div class="spec-strip">
+  <div class="spec-strip" id="sec-spec-strip">
     <div class="spec-inner">
       <div class="spec-item"><strong>Automatic Refill</strong><span>Starts gently before your tank runs low</span></div>
       <div class="spec-item"><strong>Overflow Prevention</strong><span>Stops cleanly at full capacity every time</span></div>
@@ -80,7 +109,7 @@
         </div>
       </div>
 
-      <div class="products-grid" id="products-grid">
+      <div class="products-grid cols-2" id="products-grid">
         <p style="color:var(--ink-3)">Loading collection…</p>
       </div>
     </div>
@@ -135,18 +164,18 @@
   </section>
 
   <!-- Editorial Statement -->
-  <section class="statement">
-    <blockquote class="serif" data-reveal>
+  <section class="statement" id="sec-statement">
+    <blockquote class="serif" id="statement-quote" data-reveal>
       “The finest home systems disappear into your routine. You simply turn on the tap — and water is always there.”
     </blockquote>
-    <cite>AquaControl Design Philosophy</cite>
+    <cite id="statement-cite">AquaControl Design Philosophy</cite>
   </section>
 
   <!-- Order Tracking & Consultation -->
   <section id="track">
     <div class="wrap">
-      <div class="service-grid">
-        <div class="service-block" data-reveal>
+      <div class="service-grid" id="service-grid">
+        <div class="service-block" id="sec-track-block" data-reveal>
           <div class="kicker">Order Status</div>
           <h3>Track your delivery</h3>
           <p class="muted">Enter your order reference (e.g. <span class="mono">AQC-WEB-2026-AB12</span>) and email address for live dispatch status.</p>
@@ -178,7 +207,7 @@
   </section>
 
   <!-- Quiet Newsletter Strip -->
-  <div class="nl-band">
+  <div class="nl-band" id="sec-newsletter">
     <div class="nl-inner">
       <div>
         <h3>Stay in the loop</h3>
@@ -191,18 +220,53 @@
     </div>
   </div>
 
-  <footer>
-    <div class="footer-inner">
-      <div>
-        <strong style="color:var(--ink)">AquaControl</strong> — Smart Overhead Tank Water Controller &nbsp;·&nbsp;
-        <span id="footer-contact">care@aquacontrol.in · +91 80 4120 8890</span>
+  <!-- Architectural Multi-Column Footer -->
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div class="footer-brand-col">
+        <a class="brand" href="#top">
+          <svg class="brand-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" opacity="0.24"/>
+            <path d="M12 5.2C12 5.2 7 10.6 7 14.2a5 5 0 0 0 10 0c0-3.6-5-9-5-9Z" fill="#0284c7"/>
+          </svg>
+          <span id="footer-brand">AquaControl</span>
+        </a>
+        <p id="footer-tagline">Quietly perfecting rooftop water management for modern homes, villas, and estates.</p>
+        <div class="footer-social" id="footer-social"></div>
       </div>
-      <div class="footer-links">
-        <a href="#collection">Editions</a>
-        <a href="#how">How It Works</a>
-        <a href="#track">Track Order</a>
-        <a href="#concierge">Support</a>
-        <a href="/store-admin">Store Admin</a>
+      <div>
+        <h4>Editions</h4>
+        <ul>
+          <li><a href="#collection">Home Edition</a></li>
+          <li><a href="#collection">Villa Edition</a></li>
+          <li><a href="#collection">Estate Collection</a></li>
+          <li><a href="#collection">Tank Care Kit</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <ul>
+          <li><a href="#how">How It Works</a></li>
+          <li><a href="#track">Track Order</a></li>
+          <li><a href="#concierge">Home Consultation</a></li>
+          <li><a href="/store-admin">Store Admin</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Contact</h4>
+        <ul>
+          <li id="footer-email">care@aquacontrol.in</li>
+          <li id="footer-phone">+91 80 4120 8890</li>
+          <li id="footer-address">Indiranagar, Bengaluru, India</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span id="footer-copyright">© 2026 AquaControl. All rights reserved.</span>
+      <div class="footer-legal">
+        <span>Insured India Delivery</span>
+        <span>·</span>
+        <span>3–5 Year Warranty</span>
       </div>
     </div>
   </footer>

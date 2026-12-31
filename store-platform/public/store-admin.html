@@ -23,84 +23,57 @@
       --danger-soft: #fef2f2;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "Plus Jakarta Sans", -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      display: flex;
-      min-height: 100vh;
-      -webkit-font-smoothing: antialiased;
-    }
-    aside {
-      width: 248px;
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      padding: 24px 14px;
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
+    body { font-family: "Plus Jakarta Sans", -apple-system, sans-serif; background: var(--bg); color: var(--ink); display: flex; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+    aside { width: 252px; background: var(--surface); border-right: 1px solid var(--border); padding: 24px 14px; display: flex; flex-direction: column; flex-shrink: 0; }
     .brand { padding: 0 10px 20px; border-bottom: 1px solid var(--border); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
     .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 13px; }
-    .brand strong { display: block; font-size: 14.5px; color: var(--ink); }
-    .brand span { font-size: 10.5px; color: var(--dim); letter-spacing: 0.04em; }
-    .nav-btn {
-      width: 100%;
-      text-align: left;
-      padding: 9px 12px;
-      border-radius: 9px;
-      border: 0;
-      background: transparent;
-      color: var(--dim);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      margin-bottom: 3px;
-      transition: background 0.15s, color 0.15s;
-    }
+    .brand strong { display: block; font-size: 14.5px; }
+    .brand span { font-size: 10.5px; color: var(--dim); }
+    .nav-group { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; font-weight: 700; padding: 12px 12px 6px; }
+    .nav-btn { width: 100%; text-align: left; padding: 9px 12px; border-radius: 9px; border: 0; background: transparent; color: var(--dim); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; margin-bottom: 2px; transition: background 0.15s, color 0.15s; }
     .nav-btn:hover { background: var(--muted-bg); color: var(--ink); }
     .nav-btn.active { background: var(--accent-soft); color: var(--accent); }
     .side-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
-    main { flex: 1; padding: 32px 38px; overflow-y: auto; max-width: 1240px; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+    main { flex: 1; padding: 32px 38px; overflow-y: auto; max-width: 1260px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
     header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
     .db-pill { font-size: 11.5px; font-weight: 600; color: var(--ok); background: var(--ok-soft); border: 1px solid #a7f3d0; padding: 5px 12px; border-radius: 999px; }
     .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 14px; margin-bottom: 22px; }
     .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
     .kpi span { font-size: 11px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
-    .kpi strong { display: block; font-size: 24px; color: var(--ink); margin-top: 6px; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi strong { display: block; font-size: 24px; margin-top: 6px; font-weight: 700; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
-    .card h3 { font-size: 15px; font-weight: 700; margin-bottom: 14px; color: var(--ink); }
+    .card h3 { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+    .card p.hint { font-size: 12.5px; color: var(--dim); margin-bottom: 14px; line-height: 1.5; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; color: var(--dim); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 10px; border-bottom: 1px solid var(--border); }
-    td { padding: 13px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    th { text-align: left; color: var(--dim); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     tr:last-child td { border-bottom: 0; }
-    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
     .pill-ok { background: var(--ok-soft); color: var(--ok); }
     .pill-warn { background: var(--warn-soft); color: var(--warn); }
     .pill-err { background: var(--danger-soft); color: var(--danger); }
-    input, select, textarea {
-      background: #f8fafc; border: 1px solid #cbd5e1; color: var(--ink); border-radius: 8px; padding: 8px 11px; font-family: inherit; font-size: 13px; outline: none;
-    }
+    label.f { display: block; font-size: 11.5px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    input, select, textarea { background: #f8fafc; border: 1px solid #cbd5e1; color: var(--ink); border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 13px; outline: none; width: 100%; }
     input:focus, select:focus, textarea:focus { border-color: var(--accent); background: #fff; }
-    .btn {
-      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-      font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    .btn:hover { background: var(--muted-bg); border-color: #cbd5e1; }
+    .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn:hover { background: var(--muted-bg); }
     .btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
     .btn-primary:hover { background: var(--accent); border-color: var(--accent); }
     .btn-danger { color: var(--danger); border-color: #fecaca; background: var(--danger-soft); }
-    .btn-danger:hover { background: #fee2e2; }
-    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 12px; }
-    .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12.5px; }
-    @media (max-width: 820px) {
-      body { flex-direction: column; }
-      aside { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
-      main { padding: 20px; }
-    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .toggle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+    .toggle-item { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; font-size: 13px; font-weight: 500; }
+    .toggle-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+    .serp-box { border: 1px solid var(--border); background: #fff; border-radius: 12px; padding: 18px 20px; max-width: 620px; }
+    .serp-url { font-size: 12px; color: #334155; margin-bottom: 3px; }
+    .serp-title { font-size: 18px; color: #1a0dab; font-weight: 500; margin-bottom: 4px; }
+    .serp-desc { font-size: 13px; color: #475569; line-height: 1.45; }
+    .qr-wrap { background: #fff; border: 1px solid var(--border); padding: 12px; border-radius: 12px; width: fit-content; margin: 12px 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .saved-toast { position: fixed; bottom: 20px; right: 24px; background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; display: none; }
+    .saved-toast.show { display: block; }
+    @media (max-width: 820px) { body { flex-direction: column; } aside { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); } main { padding: 20px; } }
   </style>
 </head>
 <body>
@@ -112,13 +85,18 @@
         <span>Website Management</span>
       </div>
     </div>
+    <div class="nav-group">Commerce</div>
     <button class="nav-btn active" onclick="loadTab('overview', this)">Overview</button>
     <button class="nav-btn" onclick="loadTab('products', this)">Products</button>
     <button class="nav-btn" onclick="loadTab('orders', this)">Orders</button>
     <button class="nav-btn" onclick="loadTab('users', this)">Customers</button>
     <button class="nav-btn" onclick="loadTab('promos', this)">Promo Codes</button>
-    <button class="nav-btn" onclick="loadTab('cms', this)">Site Content</button>
+    <div class="nav-group">Website Builder</div>
+    <button class="nav-btn" onclick="loadTab('cms', this)">Sections &amp; Layout</button>
+    <button class="nav-btn" onclick="loadTab('seo', this)">SEO &amp; Meta</button>
+    <div class="nav-group">Operations</div>
     <button class="nav-btn" onclick="loadTab('inquiries', this)">Inquiries</button>
+    <button class="nav-btn" onclick="loadTab('security', this)">Security (2FA)</button>
     <button class="nav-btn" onclick="loadTab('audit', this)">Audit Log</button>
     <div class="side-foot">
       <a href="/" target="_blank" class="btn">Open Storefront ↗</a>
@@ -134,8 +112,20 @@
     <div id="view">Loading…</div>
   </main>
 
+  <div class="saved-toast" id="saved-toast">Saved live</div>
+
+  <script src="/qr.js"></script>
   <script>
     const fmt = (cents) => "₹" + Math.round((Number(cents) || 0) / 100).toLocaleString("en-IN");
+    const escAttr = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    let pending2faSecret = "";
+
+    function notify(msg = "Changes published live") {
+      const el = document.getElementById("saved-toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2600);
+    }
 
     async function api(path, opts) {
       const res = await fetch(path, opts);
@@ -149,14 +139,9 @@
       document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
       const titles = {
-        overview: "Overview",
-        products: "Products",
-        orders: "Orders",
-        users: "Store Customers",
-        promos: "Promo Codes",
-        cms: "Site Content",
-        inquiries: "Inquiries & Newsletter",
-        audit: "Audit Log",
+        overview: "Overview", products: "Products", orders: "Orders", users: "Store Customers",
+        promos: "Promo Codes", cms: "Sections & Layout", seo: "SEO & Meta Settings",
+        inquiries: "Inquiries & Newsletter", security: "Security & Google Authenticator", audit: "Audit Log",
       };
       document.getElementById("page-title").textContent = titles[tab] || tab;
       const v = document.getElementById("view");
@@ -167,7 +152,9 @@
         if (tab === "users") return await renderUsers(v);
         if (tab === "promos") return await renderPromos(v);
         if (tab === "cms") return await renderCms(v);
+        if (tab === "seo") return await renderSeo(v);
         if (tab === "inquiries") return await renderInquiries(v);
+        if (tab === "security") return renderSecurity(v);
         if (tab === "audit") return await renderAudit(v);
       } catch (e) {
         v.innerHTML = `<div class="card" style="color:var(--danger)">${e.message}</div>`;
@@ -188,17 +175,8 @@
         </div>
         <div class="card">
           <h3>Recent Orders</h3>
-          <table>
-            <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
-            <tbody>
-              ${d.recentOrders.map((o) => `<tr>
-                <td class="mono">${o.order_number}</td>
-                <td><strong>${o.customer_name}</strong><div style="font-size:11.5px;color:var(--dim)">${o.customer_email}</div></td>
-                <td>${fmt(o.total_cents)}</td>
-                <td>${o.payment_method.toUpperCase()}</td>
-                <td><span class="pill pill-warn">${o.fulfillment_status}</span></td>
-              </tr>`).join("") || `<tr><td colspan="5" style="color:var(--dim)">No orders yet.</td></tr>`}
-            </tbody>
+          <table><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+            <tbody>${d.recentOrders.map((o) => `<tr><td class="mono">${o.order_number}</td><td><strong>${o.customer_name}</strong><div style="font-size:11.5px;color:var(--dim)">${o.customer_email}</div></td><td>${fmt(o.total_cents)}</td><td>${o.payment_method.toUpperCase()}</td><td><span class="pill pill-warn">${o.fulfillment_status}</span></td></tr>`).join("") || `<tr><td colspan="5" style="color:var(--dim)">No orders yet.</td></tr>`}</tbody>
           </table>
         </div>`;
     }
@@ -206,76 +184,41 @@
     async function renderProducts(v) {
       const d = await api("/api/store-admin/products");
       v.innerHTML = `
-        <div class="card">
-          <h3>Add Product</h3>
+        <div class="card"><h3>Add Product</h3>
           <form onsubmit="addProduct(event)">
-            <div class="grid-form">
-              <input id="p-name" placeholder="Name" required />
-              <input id="p-sub" placeholder="Subtitle" required />
-              <input id="p-price" type="number" placeholder="Price (INR)" required />
-              <input id="p-stock" type="number" placeholder="Stock" value="15" required />
-              <select id="p-cat"><option value="edition">edition</option><option value="collection">collection</option><option value="accessory">accessory</option></select>
-              <input id="p-img" placeholder="Image URL" value="/images/product-home.jpg" />
+            <div class="grid-2">
+              <div><label class="f">Name</label><input id="p-name" required /></div>
+              <div><label class="f">Subtitle</label><input id="p-sub" required /></div>
+              <div><label class="f">Price (INR)</label><input id="p-price" type="number" required /></div>
+              <div><label class="f">Stock</label><input id="p-stock" type="number" value="15" required /></div>
+              <div><label class="f">Category</label><select id="p-cat"><option value="edition">edition</option><option value="collection">collection</option><option value="accessory">accessory</option></select></div>
+              <div><label class="f">Image URL</label><input id="p-img" value="/images/product-home.jpg" /></div>
             </div>
-            <textarea id="p-desc" rows="2" style="width:100%;margin-bottom:10px" placeholder="Short product description…"></textarea>
+            <div style="margin-bottom:12px"><label class="f">Description</label><textarea id="p-desc" rows="2"></textarea></div>
             <button class="btn btn-primary" type="submit">Add Product</button>
           </form>
         </div>
-        <div class="card">
-          <h3>Catalog</h3>
-          <table>
-            <thead><tr><th>Product</th><th>Price (INR)</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
-            <tbody>
-              ${d.products.map((p) => `<tr>
-                <td><div style="display:flex;align-items:center;gap:12px"><img src="${p.image_url}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;border:1px solid var(--border)"/><div><strong>${p.name}</strong><div style="font-size:11.5px;color:var(--dim)">${p.category}</div></div></div></td>
-                <td><input type="number" value="${Math.round(p.price_cents / 100)}" style="width:108px" id="pr-${p.id}"/></td>
-                <td><input type="number" value="${p.stock_qty}" style="width:72px" id="st-${p.id}"/></td>
-                <td><span class="pill ${p.is_active ? "pill-ok" : "pill-err"}">${p.is_active ? "Active" : "Hidden"}</span></td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn" onclick="saveProd('${p.id}', ${p.is_active})">Save</button>
-                  <button class="btn" onclick="toggleProd('${p.id}', ${p.is_active ? 0 : 1})">${p.is_active ? "Hide" : "Show"}</button>
-                </td>
-              </tr>`).join("")}
-            </tbody>
-          </table>
-        </div>`;
+        <div class="card"><h3>Catalog</h3><table>
+          <thead><tr><th>Product</th><th>Price (INR)</th><th>Stock</th><th>Status</th><th></th></tr></thead>
+          <tbody>${d.products.map((p) => `<tr>
+            <td><div style="display:flex;align-items:center;gap:12px"><img src="${p.image_url}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;border:1px solid var(--border)"/><div><strong>${p.name}</strong><div style="font-size:11.5px;color:var(--dim)">${p.category}</div></div></div></td>
+            <td><input type="number" value="${Math.round(p.price_cents / 100)}" style="width:108px" id="pr-${p.id}"/></td>
+            <td><input type="number" value="${p.stock_qty}" style="width:72px" id="st-${p.id}"/></td>
+            <td><span class="pill ${p.is_active ? "pill-ok" : "pill-err"}">${p.is_active ? "Active" : "Hidden"}</span></td>
+            <td style="display:flex;gap:6px"><button class="btn" onclick="saveProd('${p.id}', ${p.is_active})">Save</button><button class="btn" onclick="toggleProd('${p.id}', ${p.is_active ? 0 : 1})">${p.is_active ? "Hide" : "Show"}</button></td>
+          </tr>`).join("")}</tbody></table></div>`;
     }
-
     async function addProduct(e) {
       e.preventDefault();
-      await api("/api/store-admin/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: document.getElementById("p-name").value,
-          subtitle: document.getElementById("p-sub").value,
-          priceInr: Number(document.getElementById("p-price").value),
-          stockQty: Number(document.getElementById("p-stock").value),
-          category: document.getElementById("p-cat").value,
-          imageUrl: document.getElementById("p-img").value,
-          description: document.getElementById("p-desc").value,
-        }),
-      });
-      loadTab("products");
+      await api("/api/store-admin/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: document.getElementById("p-name").value, subtitle: document.getElementById("p-sub").value, priceInr: Number(document.getElementById("p-price").value), stockQty: Number(document.getElementById("p-stock").value), category: document.getElementById("p-cat").value, imageUrl: document.getElementById("p-img").value, description: document.getElementById("p-desc").value }) });
+      notify("Product added"); loadTab("products");
     }
     async function saveProd(id, isActive) {
-      await api(`/api/store-admin/products/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          priceInr: Number(document.getElementById(`pr-${id}`).value),
-          stockQty: Number(document.getElementById(`st-${id}`).value),
-          isActive: !!isActive,
-        }),
-      });
-      loadTab("products");
+      await api(`/api/store-admin/products/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ priceInr: Number(document.getElementById(`pr-${id}`).value), stockQty: Number(document.getElementById(`st-${id}`).value), isActive: !!isActive }) });
+      notify("Product updated"); loadTab("products");
     }
     async function toggleProd(id, isActive) {
-      await api(`/api/store-admin/products/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !!isActive }),
-      });
+      await api(`/api/store-admin/products/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive: !!isActive }) });
       loadTab("products");
     }
 
@@ -283,176 +226,260 @@
       const d = await api("/api/store-admin/orders");
       v.innerHTML = `<div class="card"><h3>All Orders</h3><table>
         <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Tracking</th><th></th></tr></thead>
-        <tbody>
-          ${d.orders.map((o) => `<tr>
-            <td class="mono">${o.order_number}</td>
-            <td><strong>${o.customer_name}</strong><div style="font-size:11.5px;color:var(--dim)">${o.customer_email} · ${o.customer_phone}<br/>${o.shipping_address}, ${o.shipping_city} ${o.shipping_postal}</div></td>
-            <td>${fmt(o.total_cents)}</td>
-            <td><select id="os-${o.id}">${["confirmed","processing","shipped","delivered","cancelled"].map((s) => `<option value="${s}" ${o.fulfillment_status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
-            <td><input id="ot-${o.id}" value="${o.tracking_number || ""}" placeholder="Tracking ID" style="width:130px"/></td>
-            <td><button class="btn btn-primary" onclick="updateOrder('${o.id}')">Save</button></td>
-          </tr>`).join("") || `<tr><td colspan="6" style="color:var(--dim)">No orders yet.</td></tr>`}
-        </tbody>
-      </table></div>`;
+        <tbody>${d.orders.map((o) => `<tr>
+          <td class="mono">${o.order_number}</td>
+          <td><strong>${o.customer_name}</strong><div style="font-size:11.5px;color:var(--dim)">${o.customer_email} · ${o.customer_phone}<br/>${o.shipping_address}, ${o.shipping_city} ${o.shipping_postal}</div></td>
+          <td>${fmt(o.total_cents)}</td>
+          <td><select id="os-${o.id}">${["confirmed","processing","shipped","delivered","cancelled"].map((s) => `<option value="${s}" ${o.fulfillment_status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+          <td><input id="ot-${o.id}" value="${escAttr(o.tracking_number)}" placeholder="Tracking ID" style="width:130px"/></td>
+          <td><button class="btn btn-primary" onclick="updateOrder('${o.id}')">Save</button></td>
+        </tr>`).join("") || `<tr><td colspan="6" style="color:var(--dim)">No orders yet.</td></tr>`}</tbody></table></div>`;
     }
     async function updateOrder(id) {
-      await api(`/api/store-admin/orders/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fulfillmentStatus: document.getElementById(`os-${id}`).value,
-          trackingNumber: document.getElementById(`ot-${id}`).value,
-        }),
-      });
-      loadTab("orders");
+      await api(`/api/store-admin/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fulfillmentStatus: document.getElementById(`os-${id}`).value, trackingNumber: document.getElementById(`ot-${id}`).value }) });
+      notify("Order updated"); loadTab("orders");
     }
 
     async function renderUsers(v) {
       const d = await api("/api/store-admin/users");
-      v.innerHTML = `<div class="card">
-        <h3>Store Customers (Separate Database)</h3>
-        <p style="font-size:12.5px;color:var(--dim);margin-bottom:14px">Stored exclusively in <strong>aquacontrol-store-db</strong> — isolated from the mobile app database.</p>
-        <table>
-          <thead><tr><th>Customer</th><th>Phone</th><th>City</th><th>Orders</th><th>Total Spent</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            ${d.users.map((u) => `<tr>
-              <td><strong>${u.full_name}</strong><div style="font-size:11.5px;color:var(--dim)">${u.email}</div></td>
-              <td>${u.phone || "—"}</td>
-              <td>${u.default_city || "—"}</td>
-              <td>${u.order_count}</td>
-              <td>${fmt(u.total_spent_cents)}</td>
-              <td><span class="pill ${u.status === "active" ? "pill-ok" : "pill-err"}">${u.status}</span></td>
-              <td><button class="btn" onclick="toggleUser('${u.id}', '${u.status === "active" ? "suspended" : "active"}')">${u.status === "active" ? "Suspend" : "Activate"}</button></td>
-            </tr>`).join("") || `<tr><td colspan="7" style="color:var(--dim)">No storefront customers yet.</td></tr>`}
-          </tbody>
-        </table>
-      </div>`;
+      v.innerHTML = `<div class="card"><h3>Store Customers (Separate Database)</h3><p class="hint">Stored exclusively in <strong>aquacontrol-store-db</strong> — isolated from the mobile app database.</p><table>
+        <thead><tr><th>Customer</th><th>Phone</th><th>City</th><th>Orders</th><th>Spent</th><th>Status</th><th></th></tr></thead>
+        <tbody>${d.users.map((u) => `<tr><td><strong>${u.full_name}</strong><div style="font-size:11.5px;color:var(--dim)">${u.email}</div></td><td>${u.phone || "—"}</td><td>${u.default_city || "—"}</td><td>${u.order_count}</td><td>${fmt(u.total_spent_cents)}</td><td><span class="pill ${u.status === "active" ? "pill-ok" : "pill-err"}">${u.status}</span></td><td><button class="btn" onclick="toggleUser('${u.id}', '${u.status === "active" ? "suspended" : "active"}')">${u.status === "active" ? "Suspend" : "Activate"}</button></td></tr>`).join("") || `<tr><td colspan="7" style="color:var(--dim)">No customers yet.</td></tr>`}</tbody></table></div>`;
     }
     async function toggleUser(id, status) {
-      await api(`/api/store-admin/users/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
+      await api(`/api/store-admin/users/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
       loadTab("users");
     }
 
     async function renderPromos(v) {
       const d = await api("/api/store-admin/promos");
-      v.innerHTML = `
-        <div class="card">
-          <h3>Create Promo Code</h3>
-          <form onsubmit="addPromo(event)" class="grid-form">
-            <input id="pm-code" placeholder="CODE (e.g. SAVE15)" required />
-            <select id="pm-type"><option value="percent">Percent (%)</option><option value="flat">Flat (INR)</option></select>
-            <input id="pm-val" type="number" placeholder="Value" required />
-            <input id="pm-min" type="number" placeholder="Min Order (INR)" value="0" />
-            <button class="btn btn-primary" type="submit">Create</button>
-          </form>
-        </div>
-        <div class="card"><table>
-          <thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Usage</th><th></th></tr></thead>
-          <tbody>
-            ${d.promos.map((p) => `<tr>
-              <td class="mono">${p.code}</td>
-              <td>${p.discount_type}</td>
-              <td>${p.discount_type === "flat" ? fmt(p.discount_value) : p.discount_value + "%"}</td>
-              <td>${p.uses_count} / ${p.max_uses}</td>
-              <td><button class="btn btn-danger" onclick="delPromo('${p.id}')">Delete</button></td>
-            </tr>`).join("")}
-          </tbody>
-        </table></div>`;
+      v.innerHTML = `<div class="card"><h3>Create Promo Code</h3><form onsubmit="addPromo(event)" class="grid-2">
+        <input id="pm-code" placeholder="CODE (e.g. SAVE15)" required />
+        <select id="pm-type"><option value="percent">Percent (%)</option><option value="flat">Flat (INR)</option></select>
+        <input id="pm-val" type="number" placeholder="Value" required />
+        <input id="pm-min" type="number" placeholder="Min Order (INR)" value="0" />
+        <button class="btn btn-primary" type="submit">Create Code</button>
+      </form></div>
+      <div class="card"><table><thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Usage</th><th></th></tr></thead>
+      <tbody>${d.promos.map((p) => `<tr><td class="mono">${p.code}</td><td>${p.discount_type}</td><td>${p.discount_type === "flat" ? fmt(p.discount_value) : p.discount_value + "%"}</td><td>${p.uses_count} / ${p.max_uses}</td><td><button class="btn btn-danger" onclick="delPromo('${p.id}')">Delete</button></td></tr>`).join("")}</tbody></table></div>`;
     }
     async function addPromo(e) {
       e.preventDefault();
-      await api("/api/store-admin/promos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: document.getElementById("pm-code").value,
-          discountType: document.getElementById("pm-type").value,
-          discountValue: Number(document.getElementById("pm-val").value),
-          minOrderInr: Number(document.getElementById("pm-min").value),
-        }),
-      });
-      loadTab("promos");
+      await api("/api/store-admin/promos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: document.getElementById("pm-code").value, discountType: document.getElementById("pm-type").value, discountValue: Number(document.getElementById("pm-val").value), minOrderInr: Number(document.getElementById("pm-min").value) }) });
+      notify("Promo code created"); loadTab("promos");
     }
     async function delPromo(id) {
       await api(`/api/store-admin/promos/${id}`, { method: "DELETE" });
       loadTab("promos");
     }
 
+    // Complete Website Sections & Layout CMS Editor
     async function renderCms(v) {
-      const d = await api("/api/store-admin/settings");
-      const s = d.settings;
-      v.innerHTML = `<div class="card"><h3>Storefront Copy</h3><form onsubmit="saveCms(event)">
-        ${[
-          ["announcement", "Announcement Bar"],
-          ["hero_eyebrow", "Hero Eyebrow"],
-          ["hero_title", "Hero Headline"],
-          ["hero_subtitle", "Hero Subtitle"],
-          ["support_email", "Support Email"],
-          ["support_phone", "Support Phone"],
-        ].map(([k, lbl]) => `
-          <div style="margin-bottom:14px">
-            <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px">${lbl}</label>
-            <input id="cms-${k}" value="${(s[k] || "").replace(/"/g, "&quot;")}" style="width:100%" />
-          </div>`).join("")}
-        <button class="btn btn-primary" type="submit">Save Changes</button>
-      </form></div>`;
+      const { settings: s } = await api("/api/store-admin/settings");
+      const toggles = [
+        ["show_announcement", "Announcement Bar"],
+        ["show_spec_strip", "Feature Spec Strip"],
+        ["show_collection", "Editions Collection"],
+        ["show_how_it_works", "3D How It Works"],
+        ["show_statement", "Quote Statement"],
+        ["show_track", "Order Tracking"],
+        ["show_concierge", "Consultation Form"],
+        ["show_newsletter", "Newsletter Band"],
+      ];
+      v.innerHTML = `<form onsubmit="saveCms(event)">
+        <div class="card">
+          <h3>Section Visibility</h3>
+          <p class="hint">Toggle any section on or off across the live storefront immediately.</p>
+          <div class="toggle-grid">
+            ${toggles.map(([k, lbl]) => `<label class="toggle-item"><span>${lbl}</span><input type="checkbox" id="cms-${k}" ${s[k] !== "0" ? "checked" : ""} /></label>`).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Hero Section &amp; Layout</h3>
+          <div class="grid-2">
+            <div><label class="f">Brand Name (Header &amp; Footer)</label><input id="cms-brand_name" value="${escAttr(s.brand_name || "AquaControl")}" /></div>
+            <div><label class="f">Announcement Banner</label><input id="cms-announcement" value="${escAttr(s.announcement)}" /></div>
+            <div><label class="f">Hero Eyebrow</label><input id="cms-hero_eyebrow" value="${escAttr(s.hero_eyebrow)}" /></div>
+            <div><label class="f">Hero Image URL</label><input id="cms-hero_image_url" value="${escAttr(s.hero_image_url || "/images/hero-home.jpg")}" /></div>
+            <div><label class="f">Hero Headline</label><input id="cms-hero_title" value="${escAttr(s.hero_title)}" /></div>
+            <div><label class="f">Hero Height</label><select id="cms-layout_hero_height">
+              <option value="compact" ${s.layout_hero_height === "compact" ? "selected" : ""}>Compact</option>
+              <option value="standard" ${(!s.layout_hero_height || s.layout_hero_height === "standard") ? "selected" : ""}>Standard</option>
+              <option value="tall" ${s.layout_hero_height === "tall" ? "selected" : ""}>Tall Cinema</option>
+            </select></div>
+            <div><label class="f">Hero Alignment</label><select id="cms-layout_hero_align">
+              <option value="left" ${(!s.layout_hero_align || s.layout_hero_align === "left") ? "selected" : ""}>Left Editorial</option>
+              <option value="center" ${s.layout_hero_align === "center" ? "selected" : ""}>Centered</option>
+            </select></div>
+            <div><label class="f">Collection Grid Columns</label><select id="cms-layout_collection_cols">
+              <option value="2" ${(!s.layout_collection_cols || s.layout_collection_cols === "2") ? "selected" : ""}>2 Columns (Gallery)</option>
+              <option value="3" ${s.layout_collection_cols === "3" ? "selected" : ""}>3 Columns</option>
+              <option value="4" ${s.layout_collection_cols === "4" ? "selected" : ""}>4 Columns</option>
+            </select></div>
+            <div><label class="f">Primary CTA Label</label><input id="cms-hero_cta_primary_text" value="${escAttr(s.hero_cta_primary_text || "Shop Editions")}" /></div>
+            <div><label class="f">Primary CTA Link</label><input id="cms-hero_cta_primary_link" value="${escAttr(s.hero_cta_primary_link || "#collection")}" /></div>
+            <div><label class="f">Secondary CTA Label</label><input id="cms-hero_cta_secondary_text" value="${escAttr(s.hero_cta_secondary_text || "See How It Works")}" /></div>
+            <div><label class="f">Secondary CTA Link</label><input id="cms-hero_cta_secondary_link" value="${escAttr(s.hero_cta_secondary_link || "#how")}" /></div>
+          </div>
+          <div style="margin-bottom:10px"><label class="f">Hero Subtitle</label><textarea id="cms-hero_subtitle" rows="2">${escAttr(s.hero_subtitle)}</textarea></div>
+        </div>
+
+        <div class="card">
+          <h3>Statement, Footer &amp; Social Links</h3>
+          <div class="grid-2">
+            <div><label class="f">Quote Statement</label><input id="cms-statement_quote" value="${escAttr(s.statement_quote)}" /></div>
+            <div><label class="f">Quote Citation</label><input id="cms-statement_cite" value="${escAttr(s.statement_cite)}" /></div>
+            <div><label class="f">Footer Tagline</label><input id="cms-footer_tagline" value="${escAttr(s.footer_tagline)}" /></div>
+            <div><label class="f">Footer Copyright</label><input id="cms-footer_copyright" value="${escAttr(s.footer_copyright)}" /></div>
+            <div><label class="f">Support Email</label><input id="cms-support_email" value="${escAttr(s.support_email)}" /></div>
+            <div><label class="f">Support Phone</label><input id="cms-support_phone" value="${escAttr(s.support_phone)}" /></div>
+            <div><label class="f">Address / City</label><input id="cms-footer_address" value="${escAttr(s.footer_address)}" /></div>
+            <div><label class="f">Free Shipping Threshold (₹)</label><input id="cms-free_ship_inr" type="number" value="${Math.round(Number(s.free_shipping_threshold_cents || 1000000) / 100)}" /></div>
+            <div><label class="f">Instagram URL</label><input id="cms-social_instagram" value="${escAttr(s.social_instagram)}" placeholder="https://instagram.com/..." /></div>
+            <div><label class="f">YouTube URL</label><input id="cms-social_youtube" value="${escAttr(s.social_youtube)}" placeholder="https://youtube.com/..." /></div>
+            <div><label class="f">LinkedIn URL</label><input id="cms-social_linkedin" value="${escAttr(s.social_linkedin)}" placeholder="https://linkedin.com/..." /></div>
+            <div><label class="f">X / Twitter URL</label><input id="cms-social_x" value="${escAttr(s.social_x)}" placeholder="https://x.com/..." /></div>
+          </div>
+          <button class="btn btn-primary" type="submit">Publish Website Layout &amp; Content</button>
+        </div>
+      </form>`;
     }
+
     async function saveCms(e) {
       e.preventDefault();
       const payload = {};
-      ["announcement","hero_eyebrow","hero_title","hero_subtitle","support_email","support_phone"].forEach((k) => {
+      ["show_announcement","show_spec_strip","show_collection","show_how_it_works","show_statement","show_track","show_concierge","show_newsletter"].forEach((k) => {
+        payload[k] = document.getElementById(`cms-${k}`).checked ? "1" : "0";
+      });
+      ["brand_name","announcement","hero_eyebrow","hero_image_url","hero_title","hero_subtitle","layout_hero_height","layout_hero_align","layout_collection_cols","hero_cta_primary_text","hero_cta_primary_link","hero_cta_secondary_text","hero_cta_secondary_link","statement_quote","statement_cite","footer_tagline","footer_copyright","support_email","support_phone","footer_address","social_instagram","social_youtube","social_linkedin","social_x"].forEach((k) => {
         payload[k] = document.getElementById(`cms-${k}`).value;
       });
+      payload.free_shipping_threshold_cents = String(Math.max(0, Number(document.getElementById("cms-free_ship_inr").value || 0)) * 100);
+      await api("/api/store-admin/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      notify("Website layout & sections published!");
+    }
+
+    // Complete SEO & Meta Settings Tab
+    async function renderSeo(v) {
+      const { settings: s } = await api("/api/store-admin/settings");
+      v.innerHTML = `
+        <div class="card">
+          <h3>Google Search Preview</h3>
+          <div class="serp-box">
+            <div class="serp-url" id="serp-url">${escAttr(s.seo_canonical_url || location.origin + "/")}</div>
+            <div class="serp-title" id="serp-title">${escAttr(s.seo_title || "AquaControl")}</div>
+            <div class="serp-desc" id="serp-desc">${escAttr(s.seo_description || "")}</div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:10px">
+            <a href="/robots.txt" target="_blank" class="btn">View robots.txt ↗</a>
+            <a href="/sitemap.xml" target="_blank" class="btn">View sitemap.xml ↗</a>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Meta &amp; Social Sharing Tags</h3>
+          <p class="hint">Injected server-side into <code>/</code> so search engines, WhatsApp, and social link previews always receive live metadata.</p>
+          <form onsubmit="saveSeo(event)">
+            <div class="grid-2">
+              <div><label class="f">Page Title (&lt;title&gt; &amp; og:title)</label><input id="seo-title" value="${escAttr(s.seo_title)}" oninput="updateSerp()" /></div>
+              <div><label class="f">Canonical URL</label><input id="seo-canonical" value="${escAttr(s.seo_canonical_url)}" placeholder="https://yourdomain.com/" oninput="updateSerp()" /></div>
+              <div><label class="f">Keywords (comma-separated)</label><input id="seo-keywords" value="${escAttr(s.seo_keywords)}" /></div>
+              <div><label class="f">OpenGraph Share Image URL</label><input id="seo-og" value="${escAttr(s.seo_og_image || "/images/hero-home.jpg")}" /></div>
+              <div><label class="f">Search Indexing (robots)</label><select id="seo-robots">
+                <option value="index, follow" ${(!s.seo_robots || s.seo_robots === "index, follow") ? "selected" : ""}>index, follow (Public)</option>
+                <option value="noindex, nofollow" ${s.seo_robots === "noindex, nofollow" ? "selected" : ""}>noindex, nofollow (Hide from Google)</option>
+              </select></div>
+              <div><label class="f">Theme Color (Mobile Browser)</label><input id="seo-theme" value="${escAttr(s.seo_theme_color || "#061824")}" /></div>
+              <div><label class="f">Twitter / X Handle</label><input id="seo-twitter" value="${escAttr(s.seo_twitter_handle)}" placeholder="@aquacontrol" /></div>
+            </div>
+            <div style="margin-bottom:14px"><label class="f">Meta Description (150–160 chars recommended)</label><textarea id="seo-desc" rows="3" oninput="updateSerp()">${escAttr(s.seo_description)}</textarea></div>
+            <button class="btn btn-primary" type="submit">Save SEO &amp; Meta Settings</button>
+          </form>
+        </div>`;
+    }
+    function updateSerp() {
+      document.getElementById("serp-url").textContent = document.getElementById("seo-canonical").value || (location.origin + "/");
+      document.getElementById("serp-title").textContent = document.getElementById("seo-title").value;
+      document.getElementById("serp-desc").textContent = document.getElementById("seo-desc").value;
+    }
+    async function saveSeo(e) {
+      e.preventDefault();
       await api("/api/store-admin/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          seo_title: document.getElementById("seo-title").value,
+          seo_description: document.getElementById("seo-desc").value,
+          seo_keywords: document.getElementById("seo-keywords").value,
+          seo_canonical_url: document.getElementById("seo-canonical").value,
+          seo_og_image: document.getElementById("seo-og").value,
+          seo_robots: document.getElementById("seo-robots").value,
+          seo_theme_color: document.getElementById("seo-theme").value,
+          seo_twitter_handle: document.getElementById("seo-twitter").value,
+        }),
       });
-      alert("Storefront content saved.");
+      notify("SEO & meta tags updated live!");
+    }
+
+    // In-Panel Google Authenticator Re-pair
+    function renderSecurity(v) {
+      v.innerHTML = `<div class="card" style="max-width:540px">
+        <h3>Re-pair Google Authenticator (2FA)</h3>
+        <p class="hint">Confirm your current admin password to generate a new offline QR code and replace your authenticator binding.</p>
+        <div id="sec-err" style="color:var(--danger);font-size:12.5px;margin-bottom:10px"></div>
+        <div id="sec-area">
+          <form onsubmit="beginRotate2fa(event)">
+            <label class="f">Current Password</label>
+            <input id="sec-pass" type="password" required style="margin-bottom:12px" />
+            <button class="btn btn-primary" type="submit">Generate New QR Code</button>
+          </form>
+        </div>
+      </div>`;
+    }
+    async function beginRotate2fa(e) {
+      e.preventDefault();
+      document.getElementById("sec-err").textContent = "";
+      try {
+        const d = await api("/api/store-admin/security/2fa/begin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currentPassword: document.getElementById("sec-pass").value }) });
+        pending2faSecret = d.secret;
+        const qr = qrcode(0, "M"); qr.addData(d.otpauthUri); qr.make();
+        document.getElementById("sec-area").innerHTML = `
+          <p class="hint">Scan with Google Authenticator (generated offline in your browser):</p>
+          <div class="qr-wrap">${qr.createSvgTag({ cellSize: 4, margin: 2 })}</div>
+          <div class="mono" style="background:#f1f5f9;padding:8px;border-radius:8px;margin-bottom:12px;word-break:break-all">${d.secret}</div>
+          <form onsubmit="completeRotate2fa(event)">
+            <label class="f">Enter new 6-digit code</label>
+            <input id="sec-code" inputmode="numeric" maxlength="6" placeholder="000000" required style="margin-bottom:12px" />
+            <button class="btn btn-primary" type="submit">Confirm New Authenticator</button>
+          </form>`;
+      } catch (err) {
+        document.getElementById("sec-err").textContent = err.message;
+      }
+    }
+    async function completeRotate2fa(e) {
+      e.preventDefault();
+      try {
+        await api("/api/store-admin/security/2fa/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ totpSecret: pending2faSecret, totpCode: document.getElementById("sec-code").value.trim() }) });
+        notify("Google Authenticator updated!");
+        loadTab("security");
+      } catch (err) {
+        document.getElementById("sec-err").textContent = err.message;
+      }
     }
 
     async function renderInquiries(v) {
       const [inq, nl] = await Promise.all([api("/api/store-admin/inquiries"), api("/api/store-admin/newsletter")]);
-      v.innerHTML = `
-        <div class="card">
-          <h3>Consultation Inquiries</h3>
-          <table>
-            <thead><tr><th>Name</th><th>Contact</th><th>Message</th><th>Status</th><th></th></tr></thead>
-            <tbody>${inq.inquiries.map((i) => `<tr>
-              <td><strong>${i.full_name}</strong></td>
-              <td>${i.email}<div style="font-size:11.5px;color:var(--dim)">${i.phone || ""}</div></td>
-              <td>${i.message}</td>
-              <td><span class="pill ${i.status === "resolved" ? "pill-ok" : "pill-warn"}">${i.status}</span></td>
-              <td>${i.status === "open" ? `<button class="btn" onclick="resolveInq('${i.id}')">Resolve</button>` : "—"}</td>
-            </tr>`).join("") || `<tr><td colspan="5" style="color:var(--dim)">No inquiries yet.</td></tr>`}</tbody>
-          </table>
-        </div>
-        <div class="card">
-          <h3>Newsletter Subscribers (${nl.subscribers.length})</h3>
-          <div style="display:flex;flex-wrap:wrap;gap:8px">${nl.subscribers.map((s) => `<span class="pill pill-warn">${s.email}</span>`).join("") || `<span style="color:var(--dim);font-size:13px">No subscribers yet.</span>`}</div>
-        </div>`;
+      v.innerHTML = `<div class="card"><h3>Consultation Inquiries</h3><table>
+        <thead><tr><th>Name</th><th>Contact</th><th>Message</th><th>Status</th><th></th></tr></thead>
+        <tbody>${inq.inquiries.map((i) => `<tr><td><strong>${i.full_name}</strong></td><td>${i.email}<div style="font-size:11.5px;color:var(--dim)">${i.phone || ""}</div></td><td>${i.message}</td><td><span class="pill ${i.status === "resolved" ? "pill-ok" : "pill-warn"}">${i.status}</span></td><td>${i.status === "open" ? `<button class="btn" onclick="resolveInq('${i.id}')">Resolve</button>` : "—"}</td></tr>`).join("") || `<tr><td colspan="5" style="color:var(--dim)">No inquiries yet.</td></tr>`}</tbody></table></div>
+      <div class="card"><h3>Newsletter Subscribers (${nl.subscribers.length})</h3><div style="display:flex;flex-wrap:wrap;gap:8px">${nl.subscribers.map((s) => `<span class="pill pill-warn">${s.email}</span>`).join("") || `<span style="color:var(--dim);font-size:13px">No subscribers yet.</span>`}</div></div>`;
     }
-    async function resolveInq(id) {
-      await api(`/api/store-admin/inquiries/${id}`, { method: "PATCH" });
-      loadTab("inquiries");
-    }
+    async function resolveInq(id) { await api(`/api/store-admin/inquiries/${id}`, { method: "PATCH" }); loadTab("inquiries"); }
 
     async function renderAudit(v) {
       const d = await api("/api/store-admin/audit-logs");
-      v.innerHTML = `<div class="card"><h3>Audit Log</h3><table>
-        <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
-        <tbody>${d.logs.map((l) => `<tr>
-          <td class="mono">${l.created_at}</td>
-          <td>${l.actor_email || "—"}</td>
-          <td>${l.action}</td>
-          <td class="mono">${l.target || ""}</td>
-          <td style="font-size:12px;color:var(--dim)">${l.details || ""}</td>
-        </tr>`).join("")}</tbody>
-      </table></div>`;
+      v.innerHTML = `<div class="card"><h3>Audit Log</h3><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+        <tbody>${d.logs.map((l) => `<tr><td class="mono">${l.created_at}</td><td>${l.actor_email || "—"}</td><td>${l.action}</td><td class="mono">${l.target || ""}</td><td style="font-size:12px;color:var(--dim)">${l.details || ""}</td></tr>`).join("")}</tbody></table></div>`;
     }
 
     async function logout() {

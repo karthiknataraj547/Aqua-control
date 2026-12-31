@@ -185,16 +185,53 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )
     .run();
 
-  // Seed live CMS site settings (Smart Overhead Tank Controller concept)
+  // Seed live CMS site settings (Sections, Layout, Header/Footer, SEO & Meta)
   const defaults: Array<[string, string]> = [
+    ["brand_name", "AquaControl"],
     ["announcement", "Free doorstep delivery on all Smart Overhead Tank Controllers · Use code WELCOME10 for 10% off"],
     ["hero_eyebrow", "SMART OVERHEAD TANK CONTROLLER"],
     ["hero_title", "Your rooftop tank, effortlessly full."],
     ["hero_subtitle", "Never run dry in the morning or climb to check the roof again. AquaControl refills automatically, stops overflow cleanly, and protects your pump around the clock."],
+    ["hero_image_url", "/images/hero-home.jpg"],
+    ["hero_cta_primary_text", "Shop Editions"],
+    ["hero_cta_primary_link", "#collection"],
+    ["hero_cta_secondary_text", "See How It Works"],
+    ["hero_cta_secondary_link", "#how"],
+    ["statement_quote", "“The finest home systems disappear into your routine. You simply turn on the tap — and water is always there.”"],
+    ["statement_cite", "AquaControl Design Philosophy"],
+    ["footer_tagline", "Quietly perfecting rooftop water management for modern homes, villas, and estates."],
+    ["footer_address", "Indiranagar, Bengaluru, India"],
+    ["footer_copyright", "© 2026 AquaControl. All rights reserved."],
+    ["social_instagram", ""],
+    ["social_youtube", ""],
+    ["social_linkedin", ""],
+    ["social_x", ""],
     ["free_shipping_threshold_cents", "1000000"],
     ["shipping_fee_cents", "49900"],
     ["support_email", "care@aquacontrol.in"],
     ["support_phone", "+91 80 4120 8890"],
+    // Section visibility toggles ("1" = visible, "0" = hidden)
+    ["show_announcement", "1"],
+    ["show_spec_strip", "1"],
+    ["show_collection", "1"],
+    ["show_how_it_works", "1"],
+    ["show_statement", "1"],
+    ["show_track", "1"],
+    ["show_concierge", "1"],
+    ["show_newsletter", "1"],
+    // Layout settings
+    ["layout_hero_align", "left"],
+    ["layout_hero_height", "standard"],
+    ["layout_collection_cols", "2"],
+    // SEO & Meta settings
+    ["seo_title", "AquaControl — Smart Overhead Tank Water Controller"],
+    ["seo_description", "Automatic refill, zero rooftop overflow, and dry-run pump protection for modern homes, villas, and multi-tank estates. Insured delivery across India."],
+    ["seo_keywords", "smart overhead tank controller, automatic water level controller, zero overflow tank, dry run pump protection, rooftop water controller"],
+    ["seo_canonical_url", ""],
+    ["seo_og_image", "/images/hero-home.jpg"],
+    ["seo_robots", "index, follow"],
+    ["seo_theme_color", "#061824"],
+    ["seo_twitter_handle", "@aquacontrol"],
   ];
   for (const [k, v] of defaults) {
     await db.prepare(`INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)`).bind(k, v).run();
@@ -752,6 +789,50 @@ export default {
         return json({ ok: true }, 200, { "Set-Cookie": makeCookie(ADMIN_COOKIE, "", 0, secure) });
       }
 
+      // Password-verified Google Authenticator (2FA) Re-initiation (for deleted/lost authenticator app)
+      if (pathname === "/api/store-admin/auth/2fa-reset/begin" && method === "POST") {
+        const b = (await req.json().catch(() => ({}))) as { email?: string; password?: string };
+        const email = String(b.email ?? "").trim().toLowerCase();
+        const admin = await env.STORE_DB.prepare(`SELECT id, email, password_hash FROM store_admins WHERE email = ?`)
+          .bind(email)
+          .first<{ id: string; email: string; password_hash: string }>();
+        if (!admin || !(await verifyPassword(String(b.password ?? ""), admin.password_hash))) {
+          return json({ error: "Invalid admin email or password." }, 401);
+        }
+        const secret = generateBase32Secret(20);
+        return json({ email: admin.email, secret, otpauthUri: buildOtpAuthUri(admin.email, secret, "AquaControl Store") });
+      }
+
+      if (pathname === "/api/store-admin/auth/2fa-reset/complete" && method === "POST") {
+        const b = (await req.json().catch(() => ({}))) as { email?: string; password?: string; totpSecret?: string; totpCode?: string };
+        const email = String(b.email ?? "").trim().toLowerCase();
+        const secret = String(b.totpSecret ?? "").trim().toUpperCase();
+        const code = String(b.totpCode ?? "").trim();
+        const admin = await env.STORE_DB.prepare(`SELECT id, email, full_name, role, password_hash FROM store_admins WHERE email = ?`)
+          .bind(email)
+          .first<{ id: string; email: string; full_name: string; role: string; password_hash: string }>();
+        if (!admin || !(await verifyPassword(String(b.password ?? ""), admin.password_hash))) {
+          return json({ error: "Invalid admin email or password." }, 401);
+        }
+        if (secret.length < 16 || !(await verifyTotp(secret, code, 1))) {
+          return json({ error: "Invalid 6-digit code from your new Google Authenticator entry." }, 401);
+        }
+        await env.STORE_DB.prepare(`UPDATE store_admins SET totp_secret = ?, totp_enabled = 1 WHERE id = ?`)
+          .bind(secret, admin.id)
+          .run();
+        await env.STORE_DB.prepare(`DELETE FROM store_admin_sessions WHERE admin_id = ?`).bind(admin.id).run();
+        const token = randomHex(32);
+        await env.STORE_DB.prepare(`INSERT INTO store_admin_sessions (token_hash, admin_id, expires_at) VALUES (?, ?, ?)`)
+          .bind(await sha256Hex(token), admin.id, Math.floor(Date.now() / 1000) + ADMIN_TTL_SEC)
+          .run();
+        await audit(env.STORE_DB, admin.email, "store_admin.2fa_reinitiated", admin.id, "Re-paired Google Authenticator");
+        return json(
+          { ok: true, admin: { id: admin.id, email: admin.email, full_name: admin.full_name, role: admin.role } },
+          200,
+          { "Set-Cookie": makeCookie(ADMIN_COOKIE, token, ADMIN_TTL_SEC, secure) }
+        );
+      }
+
       // ─────────────────────────────────────────────────────────────────────
       // Protected Store Management Admin APIs
       // ─────────────────────────────────────────────────────────────────────
@@ -968,7 +1049,56 @@ export default {
           return json({ logs: rows.results });
         }
 
+        // In-panel Google Authenticator rotation (when already logged in)
+        if (pathname === "/api/store-admin/security/2fa/begin" && method === "POST") {
+          const b = (await req.json().catch(() => ({}))) as { currentPassword?: string };
+          const row = await env.STORE_DB.prepare(`SELECT id, email, password_hash FROM store_admins WHERE id = ?`)
+            .bind(admin.id)
+            .first<{ id: string; email: string; password_hash: string }>();
+          if (!row || !(await verifyPassword(String(b.currentPassword ?? ""), row.password_hash))) {
+            return json({ error: "Current password is incorrect." }, 401);
+          }
+          const secret = generateBase32Secret(20);
+          return json({ email: row.email, secret, otpauthUri: buildOtpAuthUri(row.email, secret, "AquaControl Store") });
+        }
+
+        if (pathname === "/api/store-admin/security/2fa/complete" && method === "POST") {
+          const b = (await req.json().catch(() => ({}))) as { totpSecret?: string; totpCode?: string };
+          const secret = String(b.totpSecret ?? "").trim().toUpperCase();
+          if (secret.length < 16 || !(await verifyTotp(secret, String(b.totpCode ?? ""), 1))) {
+            return json({ error: "Invalid 6-digit code from Google Authenticator." }, 401);
+          }
+          await env.STORE_DB.prepare(`UPDATE store_admins SET totp_secret = ?, totp_enabled = 1 WHERE id = ?`)
+            .bind(secret, admin.id)
+            .run();
+          await audit(env.STORE_DB, admin.email, "store_admin.2fa_rotated", admin.id, "Rotated from admin panel");
+          return json({ ok: true });
+        }
+
         return json({ error: "Not found" }, 404);
+      }
+
+      // Dynamic SEO files
+      if (pathname === "/robots.txt" && method === "GET") {
+        const s = await getSettingsMap(env.STORE_DB);
+        const base = (s.seo_canonical_url || url.origin).replace(/\/+$/, "");
+        const allow = !(s.seo_robots || "").toLowerCase().includes("noindex");
+        const txt = allow
+          ? `User-agent: *\nAllow: /\nDisallow: /store-admin\nDisallow: /api/\nSitemap: ${base}/sitemap.xml\n`
+          : `User-agent: *\nDisallow: /\n`;
+        return new Response(txt, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+
+      if (pathname === "/sitemap.xml" && method === "GET") {
+        const s = await getSettingsMap(env.STORE_DB);
+        const base = (s.seo_canonical_url || url.origin).replace(/\/+$/, "");
+        const today = new Date().toISOString().slice(0, 10);
+        const prods = await env.STORE_DB.prepare(`SELECT slug FROM products WHERE is_active = 1`).all<{ slug: string }>();
+        const urls = ["/", "/#collection", "/#how", "/#track", ...prods.results.map((p) => `/#collection-${p.slug}`)];
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+          .map((u) => `  <url><loc>${base}${u}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq></url>`)
+          .join("\n")}\n</urlset>`;
+        return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
       }
 
       // ─────────────────────────────────────────────────────────────────────
@@ -985,7 +1115,47 @@ export default {
       }
 
       if (pathname === "/" || pathname === "/shop" || pathname === "/track" || pathname === "/account") {
-        return serveAsset(env, req, "/index.html");
+        const assetRes = await serveAsset(env, req, "/index.html");
+        let html = await assetRes.text();
+        const s = await getSettingsMap(env.STORE_DB);
+        const esc = (v: string) =>
+          v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const title = esc(s.seo_title || "AquaControl — Smart Overhead Tank Water Controller");
+        const desc = esc(s.seo_description || "Automatic refill, zero overflow, and dry-run pump protection.");
+        const kw = esc(s.seo_keywords || "");
+        const robots = esc(s.seo_robots || "index, follow");
+        const theme = esc(s.seo_theme_color || "#061824");
+        const canonical = esc((s.seo_canonical_url || `${url.origin}/`).trim());
+        const ogImgRaw = (s.seo_og_image || "/images/hero-home.jpg").trim();
+        const ogImg = esc(ogImgRaw.startsWith("http") ? ogImgRaw : `${url.origin}${ogImgRaw}`);
+        const tw = esc(s.seo_twitter_handle || "");
+
+        const seoBlock = [
+          `<title>${title}</title>`,
+          `<meta name="description" content="${desc}" />`,
+          kw ? `<meta name="keywords" content="${kw}" />` : "",
+          `<meta name="robots" content="${robots}" />`,
+          `<meta name="theme-color" content="${theme}" />`,
+          `<link rel="canonical" href="${canonical}" />`,
+          `<meta property="og:type" content="website" />`,
+          `<meta property="og:title" content="${title}" />`,
+          `<meta property="og:description" content="${desc}" />`,
+          `<meta property="og:url" content="${canonical}" />`,
+          `<meta property="og:image" content="${ogImg}" />`,
+          `<meta name="twitter:card" content="summary_large_image" />`,
+          tw ? `<meta name="twitter:site" content="${tw}" />` : "",
+          `<meta name="twitter:title" content="${title}" />`,
+          `<meta name="twitter:description" content="${desc}" />`,
+          `<meta name="twitter:image" content="${ogImg}" />`,
+        ]
+          .filter(Boolean)
+          .join("\n  ");
+
+        html = html.replace(/<!--\s*SEO_META_START\s*-->[\s\S]*?<!--\s*SEO_META_END\s*-->/, `<!-- SEO_META_START -->\n  ${seoBlock}\n  <!-- SEO_META_END -->`);
+        const h = new Headers(assetRes.headers);
+        h.set("Content-Type", "text/html; charset=utf-8");
+        h.set("Cache-Control", "no-store");
+        return new Response(html, { status: 200, headers: h });
       }
 
       return redirect("/");

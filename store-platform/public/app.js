@@ -45,6 +45,89 @@ function openCart() {
   showModal("cart-drawer");
 }
 
+function toggleMobileMenu() {
+  document.getElementById("mobile-menu")?.classList.toggle("open");
+}
+
+function applySiteSettings(s) {
+  const setText = (id, val) => { const el = document.getElementById(id); if (el && val) el.textContent = val; };
+  const setShow = (id, flag) => { const el = document.getElementById(id); if (el) el.style.display = flag === "0" ? "none" : ""; };
+
+  setText("announcement-bar", s.announcement);
+  setText("header-brand", s.brand_name);
+  setText("footer-brand", s.brand_name);
+  setText("hero-eyebrow", s.hero_eyebrow);
+  setText("hero-title", s.hero_title);
+  setText("hero-subtitle", s.hero_subtitle);
+  setText("statement-quote", s.statement_quote);
+  setText("statement-cite", s.statement_cite);
+  setText("footer-tagline", s.footer_tagline);
+  setText("footer-email", s.support_email);
+  setText("footer-phone", s.support_phone);
+  setText("footer-address", s.footer_address);
+  setText("footer-copyright", s.footer_copyright);
+
+  if (s.hero_image_url) {
+    const hm = document.getElementById("hero-media");
+    if (hm) hm.style.backgroundImage = `url("${s.hero_image_url}")`;
+  }
+  const c1 = document.getElementById("hero-cta-primary");
+  if (c1) {
+    if (s.hero_cta_primary_text) c1.textContent = s.hero_cta_primary_text;
+    if (s.hero_cta_primary_link) c1.href = s.hero_cta_primary_link;
+  }
+  const c2 = document.getElementById("hero-cta-secondary");
+  if (c2) {
+    if (s.hero_cta_secondary_text) c2.textContent = s.hero_cta_secondary_text;
+    if (s.hero_cta_secondary_link) c2.href = s.hero_cta_secondary_link;
+  }
+
+  // Hero height & alignment layout
+  const hero = document.querySelector(".hero");
+  if (hero) {
+    hero.classList.remove("hero-h-compact", "hero-h-tall");
+    if (s.layout_hero_height === "compact") hero.classList.add("hero-h-compact");
+    if (s.layout_hero_height === "tall") hero.classList.add("hero-h-tall");
+  }
+  const heroContent = document.getElementById("hero-content");
+  if (heroContent) {
+    heroContent.classList.toggle("hero-align-center", s.layout_hero_align === "center");
+  }
+
+  // Collection grid columns (2 / 3 / 4)
+  const grid = document.getElementById("products-grid");
+  if (grid) {
+    grid.classList.remove("cols-2", "cols-3", "cols-4");
+    const cols = ["2", "3", "4"].includes(s.layout_collection_cols) ? s.layout_collection_cols : "2";
+    grid.classList.add(`cols-${cols}`);
+  }
+
+  // Section visibility toggles
+  setShow("announcement-bar", s.show_announcement);
+  setShow("sec-spec-strip", s.show_spec_strip);
+  setShow("collection", s.show_collection);
+  setShow("how", s.show_how_it_works);
+  setShow("sec-statement", s.show_statement);
+  setShow("sec-track-block", s.show_track);
+  setShow("concierge", s.show_concierge);
+  setShow("sec-newsletter", s.show_newsletter);
+  if (s.show_track === "0" && s.show_concierge === "0") setShow("track", "0");
+
+  // Social links in footer
+  const soc = document.getElementById("footer-social");
+  if (soc) {
+    const items = [
+      ["Instagram", s.social_instagram],
+      ["YouTube", s.social_youtube],
+      ["LinkedIn", s.social_linkedin],
+      ["X", s.social_x],
+    ].filter(([, url]) => url && url.trim().startsWith("http"));
+    soc.innerHTML = items
+      .map(([lbl, url]) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${lbl}</a>`)
+      .join("");
+  }
+}
+
 async function bootstrap() {
   try {
     const res = await fetch("/api/store/bootstrap");
@@ -52,21 +135,13 @@ async function bootstrap() {
     state.settings = data.settings || {};
     state.products = data.products || [];
 
-    if (state.settings.announcement) document.getElementById("announcement-bar").textContent = state.settings.announcement;
-    if (state.settings.hero_eyebrow) document.getElementById("hero-eyebrow").textContent = state.settings.hero_eyebrow;
-    if (state.settings.hero_title) document.getElementById("hero-title").textContent = state.settings.hero_title;
-    if (state.settings.hero_subtitle) document.getElementById("hero-subtitle").textContent = state.settings.hero_subtitle;
-    if (state.settings.support_email || state.settings.support_phone) {
-      document.getElementById("footer-contact").textContent =
-        `${state.settings.support_email || ""} · ${state.settings.support_phone || ""}`;
-    }
-
+    applySiteSettings(state.settings);
     renderProducts();
     saveCart();
     await loadCurrentUser();
   } catch {
     document.getElementById("products-grid").innerHTML =
-      `<p style="color:var(--danger)">Unable to load the collection right now. Please refresh.</p>`;
+      `<p style="color:var(--err)">Unable to load the collection right now. Please refresh.</p>`;
   }
 }
 
