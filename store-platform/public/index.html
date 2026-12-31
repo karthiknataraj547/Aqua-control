@@ -86,38 +86,49 @@
     </div>
   </section>
 
-  <!-- Deep-Ocean Caustic Cinema Band -->
+  <!-- Spatial 3D Cutaway Band: How the Overhead Tank Controller Works -->
   <section id="how" class="ocean-band">
-    <canvas id="caustic-canvas" aria-hidden="true"></canvas>
     <div class="ocean-grid">
-      <div class="ocean-media" data-reveal>
-        <img src="/images/lifestyle-morning.jpg" alt="Sunlit modern bathroom with clean running water" loading="lazy" />
+      <div class="spatial-stage" data-reveal>
+        <canvas id="spatial-tank-canvas" aria-label="Interactive 3D view of how AquaControl refills your overhead tank"></canvas>
+        <div class="stage-hud">
+          <span id="stage-label">02 · Quiet automatic refill</span>
+          <strong id="stage-readout">Refilling · 72%</strong>
+        </div>
+        <div class="stage-hint">Drag to rotate · Click a step</div>
       </div>
       <div data-reveal>
-        <div class="kicker">Everyday Calm</div>
+        <div class="kicker">How It Works</div>
         <h2 class="serif">Designed to be installed once and never worried about again.</h2>
         <div class="ocean-list">
-          <div class="ocean-row">
+          <button type="button" class="ocean-row" onclick="setSpatialStage(0)">
             <div class="ocean-num">01</div>
             <div>
-              <strong>No more empty mornings</strong>
-              <p>Your overhead tank refills automatically before household demand dips too low — quietly, reliably, every single day.</p>
+              <strong>Detects low level early</strong>
+              <p>Before the morning rush drops your reserve too far, AquaControl calmly prepares to replenish your rooftop tank.</p>
             </div>
-          </div>
-          <div class="ocean-row">
+          </button>
+          <button type="button" class="ocean-row active" onclick="setSpatialStage(1)">
             <div class="ocean-num">02</div>
             <div>
-              <strong>Zero rooftop overflow</strong>
-              <p>Clean shutoff the moment your tank fills protects your terrace walls, stops water waste, and lowers monthly utility costs.</p>
+              <strong>Quiet automatic refill</strong>
+              <p>Water flows smoothly up to your overhead tank while the controller balances every cycle — zero manual switches.</p>
             </div>
-          </div>
-          <div class="ocean-row">
+          </button>
+          <button type="button" class="ocean-row" onclick="setSpatialStage(2)">
             <div class="ocean-num">03</div>
             <div>
-              <strong>Dry-run motor safety &amp; clarity awareness</strong>
-              <p>Guards your pump whenever supply water is absent, with calm notifications whenever your tank needs attention.</p>
+              <strong>Zero rooftop overflow</strong>
+              <p>Clean shutoff the moment your tank reaches full protects your terrace walls, stops water waste, and trims utility bills.</p>
             </div>
-          </div>
+          </button>
+          <button type="button" class="ocean-row" onclick="setSpatialStage(3)">
+            <div class="ocean-num">04</div>
+            <div>
+              <strong>Dry-run motor safeguard</strong>
+              <p>If ground source water runs low, filling pauses immediately to protect your pump — with a gentle calm alert on your phone.</p>
+            </div>
+          </button>
         </div>
       </div>
     </div>
