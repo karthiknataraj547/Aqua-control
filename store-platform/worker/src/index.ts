@@ -52,7 +52,7 @@ async function ensureSchema(db: D1Database): Promise<void> {
   ];
   for (const sql of ddl) await db.prepare(sql).run();
 
-  // Seed default luxury catalog (consumer-facing, ZERO hardware jargon!)
+  // Seed default consumer-friendly Overhead Tank Water Controller catalog (no raw hardware jargon)
   const countRow = await db.prepare(`SELECT COUNT(*) AS c FROM products`).first<{ c: number }>();
   if ((countRow?.c ?? 0) === 0) {
     const seedProducts = [
@@ -60,19 +60,19 @@ async function ensureSchema(db: D1Database): Promise<void> {
         id: "prod-home",
         slug: "aquacontrol-home",
         name: "AquaControl Home",
-        subtitle: "Refined Water Serenity for Modern Apartments",
+        subtitle: "Smart Overhead Tank Controller for Apartments & Homes",
         category: "edition",
         price_cents: 1499900,
         compare_at_cents: 1799900,
         image_url: "/images/product-home.jpg",
-        finishes: ["Obsidian Matte", "Brushed Champagne", "Graphite Slate"],
+        finishes: ["Pearl White", "Mist Silver", "Slate Blue"],
         description:
-          "Crafted for contemporary residences and city apartments, AquaControl Home brings silent, effortless assurance to every tap. Wake up to abundant, clear water — always balanced automatically behind the scenes.",
+          "Built specifically for single overhead water tanks in modern homes and apartments. AquaControl Home automatically refills before your tank runs low, stops cleanly before overflow, and keeps your family's water supply effortlessly balanced.",
         highlights: [
-          "Quiet, architectural matte-anodized enclosure",
-          "Automatic everyday refill balance — zero manual checks",
-          "Gentle clarity & peace-of-mind notifications",
-          "White-glove placement & 3-year care warranty",
+          "Automatic overhead tank refill & overflow prevention",
+          "Dry-run protection to safeguard your home water pump",
+          "Clean, whisper-quiet design that blends into any utility wall",
+          "Instant phone alerts & 3-year white-glove warranty",
         ],
         warranty: "3-Year White-Glove Warranty",
         stock: 40,
@@ -83,19 +83,19 @@ async function ensureSchema(db: D1Database): Promise<void> {
         id: "prod-villa",
         slug: "aquacontrol-villa",
         name: "AquaControl Villa",
-        subtitle: "Signature Edition for Independent Homes & Terraces",
+        subtitle: "Dual-Reserve Overhead Tank Edition for Independent Houses",
         category: "edition",
         price_cents: 2499900,
         compare_at_cents: 2899900,
         image_url: "/images/product-villa.jpg",
-        finishes: ["Obsidian & Amber", "Brushed Titanium", "Basalt Noir"],
+        finishes: ["Pearl & Titanium", "Arctic White", "Ocean Slate"],
         description:
-          "Designed to harmonize with natural stone, rooftop gardens, and architectural villas. Experience uninterrupted morning routines, pool-ready reserves, and serene confidence through every season.",
+          "Tailored for independent villas and rooftop overhead tanks exposed to sun and rain. Enjoy uninterrupted water pressure from morning to night, automatic pump rest protection, and effortless water clarity checks.",
         highlights: [
-          "All-season sculpted finish with warm ambient halo",
-          "Dedicated protection for private homes & terraces",
-          "Priority concierge onboarding included",
-          "Complimentary annual water serenity review",
+          "All-weather sealed rooftop tank unit with indoor controller",
+          "Automatic refill schedules & smart dry-run safety",
+          "Live tank level & water freshness overview from anywhere",
+          "Priority installation & 5-year signature warranty",
         ],
         warranty: "5-Year Signature Warranty",
         stock: 22,
@@ -106,21 +106,21 @@ async function ensureSchema(db: D1Database): Promise<void> {
         id: "prod-estate",
         slug: "aquacontrol-estate",
         name: "AquaControl Estate",
-        subtitle: "Multi-Residence Collection for Luxury Properties",
+        subtitle: "Multi-Tank Suite for Large Homes & Gated Properties",
         category: "collection",
         price_cents: 4499900,
         compare_at_cents: 5299900,
         image_url: "/images/product-estate.jpg",
-        finishes: ["Graphite & Bronze", "Obsidian Collection"],
+        finishes: ["Glacier Silver", "Pearl Collection"],
         description:
-          "A curated three-piece suite tailored for gated villas, boutique retreats, and multi-home estates. One cohesive experience orchestrating every reserve across your grounds with quiet precision.",
+          "Orchestrate multiple overhead tanks across main residences, guest floors, and gardens from one calm experience. Stops wasted water, prevents pump burnout, and gives your entire property effortless autonomy.",
         highlights: [
-          "Curated three-piece architectural suite",
-          "Unified oversight across main & guest residences",
-          "Private specialist consultation & installation",
-          "5-year priority replacement & dedicated concierge",
+          "Coordinates multiple overhead tanks across one property",
+          "Daily water usage insights & instant leak awareness",
+          "On-site specialist setup & tailored tank calibration",
+          "5-year priority replacement & dedicated support line",
         ],
-        warranty: "5-Year Estate Concierge Warranty",
+        warranty: "5-Year Estate Care Warranty",
         stock: 10,
         featured: 1,
         sort: 3,
@@ -128,20 +128,20 @@ async function ensureSchema(db: D1Database): Promise<void> {
       {
         id: "prod-care",
         slug: "aquacontrol-care-kit",
-        name: "AquaControl Care Kit",
-        subtitle: "Annual Surface Finish & Purity Care Box",
+        name: "AquaControl Tank Care Kit",
+        subtitle: "Annual Maintenance & Water Clarity Care Box",
         category: "accessory",
         price_cents: 249900,
         compare_at_cents: 299900,
         image_url: "/images/product-care.jpg",
-        finishes: ["Champagne Edition"],
+        finishes: ["Standard Edition"],
         description:
-          "Presented in a matte-charcoal keepsake box, the Care Kit preserves the luster and balance of your AquaControl collection year after year with bespoke care essentials.",
+          "Keep your rooftop overhead tank controller looking pristine and reading effortlessly year after year with sealed protective caps, a glass water sampling vessel, and soft microfiber care essentials.",
         highlights: [
-          "Two brushed-champagne sealed care caps",
-          "Optical-grade glass sampling vessel",
-          "Ultra-fine charcoal microfiber polishing cloth",
-          "Complimentary annual check-in reminder",
+          "Weatherproof replacement protective care caps",
+          "Optical-grade glass sampling vessel for clarity checks",
+          "Soft lint-free microfiber cleaning cloth",
+          "Includes annual seasonal check-up guide",
         ],
         warranty: "1-Year Quality Guarantee",
         stock: 85,
@@ -185,15 +185,15 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )
     .run();
 
-  // Seed live CMS site settings
+  // Seed live CMS site settings (Smart Overhead Tank Controller concept)
   const defaults: Array<[string, string]> = [
-    ["announcement", "Complimentary white-glove delivery on all Home, Villa & Estate editions · Use code WELCOME10 for 10% off"],
-    ["hero_eyebrow", "ARCHITECTURAL WATER LIVING"],
-    ["hero_title", "Effortless water, quietly perfected."],
-    ["hero_subtitle", "A serene new standard for private residences. No more empty mornings, no more overflow — just crystal-clear balance woven naturally into your home."],
+    ["announcement", "Free doorstep delivery on all Smart Overhead Tank Controllers · Use code WELCOME10 for 10% off"],
+    ["hero_eyebrow", "SMART OVERHEAD TANK CONTROLLER"],
+    ["hero_title", "Your rooftop tank, effortlessly full."],
+    ["hero_subtitle", "Never run dry in the morning or climb to check the roof again. AquaControl refills automatically, stops overflow cleanly, and protects your pump around the clock."],
     ["free_shipping_threshold_cents", "1000000"],
     ["shipping_fee_cents", "49900"],
-    ["support_email", "concierge@aquacontrol.in"],
+    ["support_email", "care@aquacontrol.in"],
     ["support_phone", "+91 80 4120 8890"],
   ];
   for (const [k, v] of defaults) {
