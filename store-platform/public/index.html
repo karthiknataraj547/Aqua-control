@@ -7,30 +7,32 @@
   <meta name="description" content="Smart overhead tank water controller for modern homes, villas, and estates. Automatic refilling, overflow prevention, and dry-run pump safety." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <canvas id="scroll3d-canvas" aria-hidden="true"></canvas>
-
-  <div class="tank-scroll-pill" aria-live="polite">
-    <span class="tank-scroll-dot"></span>
-    <span>Tank Level: <span id="tank-scroll-pct">22%</span></span>
+  <!-- Morphing Fluid Water Backdrop -->
+  <div class="liquid-backdrop" aria-hidden="true">
+    <div class="water-blob blob-1"></div>
+    <div class="water-blob blob-2"></div>
+    <div class="water-blob blob-3"></div>
   </div>
+  <canvas id="scroll3d-canvas" aria-hidden="true"></canvas>
 
   <div class="announcement" id="announcement-bar">
     Free doorstep delivery on all Smart Overhead Tank Controllers · Use code WELCOME10 for 10% off
   </div>
 
+  <!-- Floating Liquid Glass Lens Nav -->
   <div class="nav-wrap" id="nav-wrap">
     <nav class="nav">
       <a class="brand" href="#top">
-        <span class="brand-mark">A</span>
+        <span class="brand-drop">A</span>
         <span class="brand-name">AquaControl</span>
       </a>
       <ul class="nav-links">
-        <li><a href="#story">How It Helps</a></li>
-        <li><a href="#collection">Shop Controllers</a></li>
+        <li><a href="#story">The Flow</a></li>
+        <li><a href="#collection">Collection</a></li>
         <li><a href="#track">Track Order</a></li>
         <li><a href="#concierge">Support</a></li>
       </ul>
@@ -43,74 +45,91 @@
     </nav>
   </div>
 
-  <!-- Crisp Daylight 3D Overhead Tank Hero -->
+  <!-- Liquid Water Morphism Hero -->
   <header class="hero" id="top">
-    <div class="hero-bg"></div>
-    <div class="hero-vignette"></div>
     <div class="hero-inner">
-      <div class="eyebrow" id="hero-eyebrow">SMART OVERHEAD TANK CONTROLLER</div>
-      <h1 class="display" id="hero-title">Your rooftop tank, effortlessly full.</h1>
-      <p class="lead" id="hero-subtitle">
-        Never run dry in the morning or climb to check the roof again. AquaControl refills automatically, stops overflow cleanly, and protects your pump around the clock.
-      </p>
-      <div class="hero-ctas">
-        <a href="#collection" class="btn btn-primary">Shop Editions</a>
-        <a href="#story" class="btn btn-ghost">See How It Works</a>
+      <div class="hero-copy">
+        <div class="eyebrow" id="hero-eyebrow">SMART OVERHEAD TANK CONTROLLER</div>
+        <h1 class="display" id="hero-title">Your rooftop tank, effortlessly full.</h1>
+        <p class="lead" id="hero-subtitle">
+          Never run dry in the morning or climb to check the roof again. AquaControl refills automatically, stops overflow cleanly, and protects your pump around the clock.
+        </p>
+        <div class="hero-ctas">
+          <a href="#collection" class="btn btn-primary">Explore Editions</a>
+          <a href="#story" class="btn btn-ghost">Feel the Flow</a>
+        </div>
       </div>
-      <div class="hero-metrics">
-        <div><strong>100%</strong><span>Auto Overflow Stop</span></div>
-        <div><strong>24/7</strong><span>Dry-Run Safety</span></div>
-        <div><strong>3–5 Yr</strong><span>Home Care Warranty</span></div>
+
+      <div class="hero-vessel">
+        <div class="liquid-frame">
+          <img src="/images/hero-home.jpg" alt="Sunlit minimalist home rooftop with smart overhead water tank" />
+          <div class="liquid-sheen"></div>
+        </div>
+        <div class="floating-drop-note">
+          <strong>Zero Overflow. Zero Worry.</strong>
+          <span>Quietly balanced for morning showers, gardens &amp; full family homes.</span>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- Overhead Tank Story -->
-  <section id="story">
+  <!-- Flowing Liquid Wave Divider -->
+  <div class="wave-divider" aria-hidden="true">
+    <svg viewBox="0 0 1440 120" preserveAspectRatio="none">
+      <path fill="rgba(255,255,255,0.28)" d="M0,48 C180,110 360,0 540,56 C720,112 900,8 1080,52 C1260,96 1360,40 1440,48 L1440,120 L0,120 Z"></path>
+      <path fill="rgba(255,255,255,0.28)" transform="translate(720,0)" d="M0,48 C180,110 360,0 540,56 C720,112 900,8 1080,52 C1260,96 1360,40 1440,48 L1440,120 L0,120 Z"></path>
+    </svg>
+  </div>
+
+  <!-- Story Band -->
+  <section id="story" class="story-band">
     <div class="container">
       <div class="section-head" data-reveal>
-        <div class="eyebrow">BUILT FOR EVERYDAY HOMES</div>
-        <h2 class="display">Forget the pump switch forever.</h2>
-        <p>Scroll to watch your overhead tank stay balanced automatically — from low morning reserve to safely full, without wasting a drop.</p>
+        <div class="eyebrow">FLUID EVERYDAY LIVING</div>
+        <h2 class="display">Water moves naturally. Your home should too.</h2>
+        <p>Quietly balancing your overhead tank from first light to midnight — without checking switches, climbing stairs, or wasting a drop.</p>
       </div>
 
       <div class="story-grid">
-        <div class="story-visual" data-reveal>
-          <img src="/images/lifestyle-morning.jpg" alt="Bright modern home with abundant crystal-clear water" loading="lazy" />
-          <div class="story-overlay-badge">
-            <strong>Always Ready at Home</strong>
-            <span>Automatic refill starts before your tank drops too low.</span>
-          </div>
+        <div class="story-photo-wrap" data-reveal>
+          <img src="/images/lifestyle-morning.jpg" alt="Sunlit modern bathroom with sparkling flowing water" loading="lazy" />
         </div>
 
-        <div class="story-steps">
-          <article class="story-step" data-reveal>
-            <div class="story-num">01 · AUTOMATIC REFILL</div>
-            <h3 class="display">Fills right when your home needs it.</h3>
-            <p>Set your preferred low and full levels once. AquaControl starts filling calmly in the background before the morning rush ever runs short.</p>
+        <div class="story-flow">
+          <article class="flow-card liquid-glass" data-reveal>
+            <div class="flow-num">01 · AUTOMATIC REFILL</div>
+            <h3 class="display">Full before the morning rush.</h3>
+            <p>AquaControl senses when your overhead tank dips low and gently refills in the background so every shower and kitchen tap stays effortlessly ready.</p>
           </article>
-          <article class="story-step" data-reveal>
-            <div class="story-num">02 · ZERO OVERFLOW</div>
-            <h3 class="display">Stops cleanly at the top — every time.</h3>
-            <p>No more rooftop spills, wasted water, or damp terrace walls. Filling pauses automatically the moment your overhead tank reaches full.</p>
+          <article class="flow-card liquid-glass" data-reveal>
+            <div class="flow-num">02 · ZERO OVERFLOW</div>
+            <h3 class="display">Stops cleanly at the crest.</h3>
+            <p>No more rooftop spills, soaked walls, or wasted water bills. Filling pauses the instant your overhead tank reaches full capacity.</p>
           </article>
-          <article class="story-step" data-reveal>
-            <div class="story-num">03 · PUMP &amp; FRESHNESS CARE</div>
-            <h3 class="display">Protects your motor &amp; warns you early.</h3>
-            <p>Built-in dry-run protection safeguards your pump when supply water is absent, while clear phone updates keep you informed about tank level and water clarity.</p>
+          <article class="flow-card liquid-glass" data-reveal>
+            <div class="flow-num">03 · PUMP &amp; CLARITY CARE</div>
+            <h3 class="display">Built to protect your motor.</h3>
+            <p>Dry-run protection safeguards your pump whenever supply water is absent, paired with calm phone updates for level and freshness.</p>
           </article>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- E-Commerce Collection -->
-  <section id="collection" style="background:linear-gradient(180deg, #eef5fa 0%, #f6fafd 100%)">
+  <div class="wave-divider slow" aria-hidden="true" style="transform:rotate(180deg)">
+    <svg viewBox="0 0 1440 120" preserveAspectRatio="none">
+      <path fill="rgba(255,255,255,0.28)" d="M0,60 C240,12 480,108 720,58 C960,8 1200,104 1440,60 L1440,120 L0,120 Z"></path>
+      <path fill="rgba(255,255,255,0.28)" transform="translate(720,0)" d="M0,60 C240,12 480,108 720,58 C960,8 1200,104 1440,60 L1440,120 L0,120 Z"></path>
+    </svg>
+  </div>
+
+  <!-- Liquid Glass Collection -->
+  <section id="collection">
     <div class="container">
       <div class="section-head" data-reveal>
-        <div class="eyebrow">SHOP CONTROLLERS</div>
-        <h2 class="display">Choose the right overhead tank edition.</h2>
-        <p>From single-tank apartments to multi-tank villas and estates — select your finish, add to bag, and enjoy free doorstep delivery over ₹10,000.</p>
+        <div class="eyebrow">THE COLLECTION</div>
+        <h2 class="display">Sculpted for your rooftop tank.</h2>
+        <p>Select your edition and finish — complimentary insured doorstep delivery on orders over ₹10,000.</p>
       </div>
 
       <div class="filter-row" data-reveal>
@@ -121,78 +140,62 @@
       </div>
 
       <div class="products-grid" id="products-grid">
-        <p style="color:var(--ink-dim)">Loading controllers…</p>
+        <p style="color:var(--ink-soft);text-align:center">Loading collection…</p>
       </div>
     </div>
   </section>
 
-  <!-- Assurance Strip -->
-  <div class="assurance">
-    <div class="assurance-grid" data-reveal>
-      <div class="assurance-item">
-        <h4>Zero Rooftop Spills</h4>
-        <p>Automatic overflow shutoff saves water and protects your terrace.</p>
-      </div>
-      <div class="assurance-item">
-        <h4>Pump Burnout Guard</h4>
-        <p>Dry-run awareness stops the pump whenever source water runs low.</p>
-      </div>
-      <div class="assurance-item">
-        <h4>Doorstep Delivery</h4>
-        <p>Insured delivery across India with UPI, Card, or Cash on Delivery.</p>
-      </div>
-      <div class="assurance-item">
-        <h4>3–5 Year Warranty</h4>
-        <p>Backed by responsive home care and easy phone guidance.</p>
+  <!-- Liquid Promises -->
+  <section style="padding-top:20px;padding-bottom:60px">
+    <div class="container">
+      <div class="promises-wrap" data-reveal>
+        <div class="promise-bubble liquid-glass">
+          <h4>Zero Rooftop Spills</h4>
+          <p>Automatic overflow shutoff keeps terraces dry and water bills calm.</p>
+        </div>
+        <div class="promise-bubble liquid-glass">
+          <h4>Pump Burnout Guard</h4>
+          <p>Smart dry-run care protects your home motor every single day.</p>
+        </div>
+        <div class="promise-bubble liquid-glass">
+          <h4>Insured Delivery</h4>
+          <p>Doorstep delivery across India via UPI, Card, or Cash on Delivery.</p>
+        </div>
+        <div class="promise-bubble liquid-glass">
+          <h4>3–5 Year Warranty</h4>
+          <p>Friendly home support and hassle-free care coverage.</p>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Order Tracking & Consultation -->
+  <!-- Track & Consultation -->
   <section id="track">
     <div class="container">
       <div class="split-grid">
-        <div class="glass-panel" data-reveal>
+        <div class="glass-panel liquid-glass" data-reveal>
           <div class="eyebrow">ORDER STATUS</div>
           <h3 class="display">Track your order</h3>
           <p class="muted">Enter your order reference (e.g. <span class="mono">AQC-WEB-2026-AB12</span>) and email for live dispatch updates.</p>
           <form onsubmit="trackOrder(event)">
-            <div class="field">
-              <label>Order Number</label>
-              <input id="track-num" placeholder="AQC-WEB-2026-XXXX" required />
-            </div>
-            <div class="field">
-              <label>Email Address</label>
-              <input id="track-email" type="email" placeholder="you@example.com" required />
-            </div>
+            <div class="field"><label>Order Number</label><input id="track-num" placeholder="AQC-WEB-2026-XXXX" required /></div>
+            <div class="field"><label>Email Address</label><input id="track-email" type="email" placeholder="you@example.com" required /></div>
             <button type="submit" class="btn btn-primary" style="width:100%">Check Status</button>
           </form>
           <div id="track-result"></div>
         </div>
 
-        <div class="glass-panel" id="concierge" data-reveal>
+        <div class="glass-panel liquid-glass" id="concierge" data-reveal>
           <div class="eyebrow">HOME CONSULTATION</div>
-          <h3 class="display">Need help picking a tank fit?</h3>
-          <p class="muted">Have multiple overhead tanks or an apartment association? Leave your details and our team will call you back.</p>
+          <h3 class="display">Find your tank fit</h3>
+          <p class="muted">Multiple overhead tanks or a new home? Share your details and our team will call you back.</p>
           <form onsubmit="submitInquiry(event)">
             <div class="field-row">
-              <div class="field">
-                <label>Full Name</label>
-                <input id="inq-name" required />
-              </div>
-              <div class="field">
-                <label>Phone (Optional)</label>
-                <input id="inq-phone" />
-              </div>
+              <div class="field"><label>Full Name</label><input id="inq-name" required /></div>
+              <div class="field"><label>Phone (Optional)</label><input id="inq-phone" /></div>
             </div>
-            <div class="field">
-              <label>Email Address</label>
-              <input id="inq-email" type="email" required />
-            </div>
-            <div class="field">
-              <label>Message</label>
-              <textarea id="inq-msg" rows="3" placeholder="Share your home type or number of overhead tanks…" required></textarea>
-            </div>
+            <div class="field"><label>Email Address</label><input id="inq-email" type="email" required /></div>
+            <div class="field"><label>Message</label><textarea id="inq-msg" rows="3" placeholder="Share your home type or number of overhead tanks…" required></textarea></div>
             <button type="submit" class="btn btn-ghost" style="width:100%">Request Callback</button>
           </form>
           <div id="inq-result"></div>
@@ -201,31 +204,31 @@
     </div>
   </section>
 
-  <!-- Newsletter -->
+  <!-- Newsletter Water Capsule -->
   <section style="padding-top:10px">
     <div class="container">
       <div class="newsletter-bar" data-reveal>
         <div>
-          <div class="eyebrow" style="margin-bottom:10px">UPDATES &amp; OFFERS</div>
-          <h3 class="display" style="font-size:34px;color:#fff">Water-saving tips &amp; seasonal offers.</h3>
+          <div style="font-size:10.5px;letter-spacing:0.2em;text-transform:uppercase;font-weight:800;opacity:0.88;margin-bottom:8px">SEASONAL NOTES</div>
+          <h3 class="display" style="font-size:34px;color:#fff">Water-saving tips &amp; private offers.</h3>
         </div>
         <form class="newsletter-form" onsubmit="subscribeNewsletter(event)">
           <input id="nl-email" type="email" placeholder="Enter your email" required />
-          <button type="submit" class="btn btn-primary">Subscribe</button>
+          <button type="submit" class="btn btn-ghost" style="background:rgba(255,255,255,0.92);color:#0369a1">Subscribe</button>
         </form>
       </div>
     </div>
   </section>
 
   <footer>
-    <div class="footer-inner">
+    <div class="footer-inner liquid-glass">
       <div>
         <strong style="color:var(--ink)">AquaControl</strong> · Smart Overhead Tank Water Controller<br />
         <span id="footer-contact">care@aquacontrol.in · +91 80 4120 8890</span>
       </div>
       <div class="footer-links">
-        <a href="#collection">Shop</a>
-        <a href="#story">How It Works</a>
+        <a href="#collection">Collection</a>
+        <a href="#story">The Flow</a>
         <a href="#track">Track Order</a>
         <a href="#concierge">Support</a>
         <a href="/store-admin">Store Admin</a>
@@ -236,12 +239,12 @@
   <!-- Shared Overlay -->
   <div class="overlay" id="overlay" onclick="closeAllOverlays()"></div>
 
-  <!-- Slide-out Shopping Bag Drawer -->
+  <!-- Liquid Glass Shopping Bag Drawer -->
   <aside class="drawer" id="cart-drawer" aria-label="Shopping Bag">
     <div class="drawer-head">
       <div>
         <h3 class="display" style="font-size:26px">Your Bag</h3>
-        <span style="font-size:12px;color:var(--ink-dim)" id="ship-hint">Free delivery over ₹10,000</span>
+        <span style="font-size:12px;color:var(--ink-soft)" id="ship-hint">Free delivery over ₹10,000</span>
       </div>
       <button class="icon-btn" onclick="closeAllOverlays()">✕</button>
     </div>
@@ -249,7 +252,7 @@
       <div class="ship-meter"><span id="ship-bar" style="width:0%"></span></div>
       <div id="cart-items"></div>
       <div style="margin-top:18px;display:flex;gap:8px">
-        <input id="promo-input" placeholder="Promo code (WELCOME10)" style="flex:1;padding:10px 14px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);color:var(--ink);font-size:13px" />
+        <input id="promo-input" placeholder="Promo code (WELCOME10)" style="flex:1;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,0.8);border:1px solid rgba(14,165,233,0.22);color:var(--ink);font-size:13px;outline:none" />
         <button class="btn btn-ghost btn-sm" onclick="applyPromo()">Apply</button>
       </div>
       <div id="promo-msg"></div>
@@ -280,7 +283,7 @@
     <div id="checkout-body"></div>
   </div>
 
-  <!-- Separate Store Account Modal -->
+  <!-- Store Account Modal -->
   <div class="modal" id="account-modal" style="width:min(500px,94vw)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <h3 class="display" style="font-size:28px">Store Account</h3>
