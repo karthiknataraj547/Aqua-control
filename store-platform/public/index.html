@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AquaControl — Architectural Water Living</title>
+  <meta name="description" content="Effortless water serenity for modern homes, private villas, and multi-residence estates. White-glove delivery & dedicated concierge." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <canvas id="scroll3d-canvas" aria-hidden="true"></canvas>
+
+  <div class="announcement" id="announcement-bar">
+    Complimentary white-glove delivery on all Home, Villa &amp; Estate editions · Use code WELCOME10 for 10% off
+  </div>
+
+  <div class="nav-wrap" id="nav-wrap">
+    <nav class="nav">
+      <a class="brand" href="#top">
+        <span class="brand-mark">A</span>
+        <span class="brand-name">AquaControl</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#story">The Experience</a></li>
+        <li><a href="#collection">Collection</a></li>
+        <li><a href="#track">Track Order</a></li>
+        <li><a href="#concierge">Concierge</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" id="account-btn" onclick="openAccountModal()">Account</button>
+        <button class="btn btn-primary btn-sm" onclick="openCart()">
+          Bag <span class="bag-badge" id="bag-count">0</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 3D Scroll Hero -->
+  <header class="hero" id="top">
+    <div class="hero-bg"></div>
+    <div class="hero-vignette"></div>
+    <div class="hero-inner">
+      <div class="eyebrow" id="hero-eyebrow">ARCHITECTURAL WATER LIVING</div>
+      <h1 class="serif" id="hero-title">Effortless water, quietly perfected.</h1>
+      <p class="lead" id="hero-subtitle">
+        A serene new standard for private residences. No more empty mornings, no more overflow — just crystal-clear balance woven naturally into your home.
+      </p>
+      <div class="hero-ctas">
+        <a href="#collection" class="btn btn-primary">Explore the Collection</a>
+        <a href="#story" class="btn btn-ghost">Discover the Experience</a>
+      </div>
+    </div>
+    <div class="scroll-hint">
+      <span>Scroll</span>
+      <span class="line"></span>
+    </div>
+  </header>
+
+  <!-- 3D Scroll Storytelling -->
+  <section id="story">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">DESIGNED FOR CALM LIVING</div>
+        <h2 class="serif">Water should feel as effortless as morning light.</h2>
+        <p>Every detail of AquaControl was shaped to disappear quietly into the architecture of your home — elevating everyday comfort without demanding your attention.</p>
+      </div>
+
+      <div class="story-grid">
+        <div class="story-visual" data-reveal>
+          <img src="/images/lifestyle-morning.jpg" alt="Sunlit modern kitchen with sparkling water carafe" loading="lazy" />
+          <div class="story-overlay-badge">
+            <strong>Morning Stillness</strong>
+            <span>Abundant, balanced water — ready before your day begins.</span>
+          </div>
+        </div>
+
+        <div class="story-steps">
+          <article class="story-step active" data-reveal>
+            <div class="story-num">01 · SERENE ROUTINES</div>
+            <h3 class="serif">Never interrupt a morning again.</h3>
+            <p>Whether hosting a full house or starting an early workout, your residence maintains abundant water gracefully — quietly replenishing before you ever notice a dip.</p>
+          </article>
+          <article class="story-step" data-reveal>
+            <div class="story-num">02 · ARCHITECTURAL FINISH</div>
+            <h3 class="serif">Sculpted for natural stone &amp; warm light.</h3>
+            <p>Finished in matte obsidian, brushed titanium, and warm champagne tones that belong alongside travertine, bronze, and minimalist interiors.</p>
+          </article>
+          <article class="story-step" data-reveal>
+            <div class="story-num">03 · WHITE-GLOVE CARE</div>
+            <h3 class="serif">Delivered, placed, and looked after.</h3>
+            <p>From private home placement to multi-year care warranties and priority concierge guidance, every edition is supported end to end.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- E-Commerce Collection -->
+  <section id="collection">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">THE COLLECTION</div>
+        <h2 class="serif">Tailored editions for every residence.</h2>
+        <p>Select your finish, add to bag, and enjoy complimentary insured white-glove delivery on qualifying orders.</p>
+      </div>
+
+      <div class="filter-row" data-reveal>
+        <button class="pill active" data-filter="all" onclick="filterProducts('all', this)">All Editions</button>
+        <button class="pill" data-filter="edition" onclick="filterProducts('edition', this)">Home &amp; Villa</button>
+        <button class="pill" data-filter="collection" onclick="filterProducts('collection', this)">Estate Suites</button>
+        <button class="pill" data-filter="accessory" onclick="filterProducts('accessory', this)">Care &amp; Essentials</button>
+      </div>
+
+      <div class="products-grid" id="products-grid">
+        <p style="color:var(--ink-dim)">Loading the collection…</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Assurance Strip -->
+  <div class="assurance">
+    <div class="assurance-grid" data-reveal>
+      <div class="assurance-item">
+        <h4>White-Glove Delivery</h4>
+        <p>Insured doorstep delivery across India with careful scheduling.</p>
+      </div>
+      <div class="assurance-item">
+        <h4>3 to 5 Year Care Warranty</h4>
+        <p>Comprehensive protection and serene replacement coverage.</p>
+      </div>
+      <div class="assurance-item">
+        <h4>Flexible Checkout</h4>
+        <p>Card, UPI, or Cash on Delivery with instant order confirmation.</p>
+      </div>
+      <div class="assurance-item">
+        <h4>Private Concierge</h4>
+        <p>Dedicated specialists for villas, architects, and multi-home estates.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Tracking & Concierge Inquiry -->
+  <section id="track">
+    <div class="container">
+      <div class="split-grid">
+        <div class="glass-panel" data-reveal>
+          <div class="eyebrow">ORDER CONCIERGE</div>
+          <h3 class="serif">Track your order</h3>
+          <p class="muted">Enter your order reference (e.g. <span class="mono">AQC-WEB-2026-AB12</span>) and email to view live dispatch status.</p>
+          <form onsubmit="trackOrder(event)">
+            <div class="field">
+              <label>Order Number</label>
+              <input id="track-num" placeholder="AQC-WEB-2026-XXXX" required />
+            </div>
+            <div class="field">
+              <label>Email Address</label>
+              <input id="track-email" type="email" placeholder="you@example.com" required />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%">Check Order Status</button>
+          </form>
+          <div id="track-result"></div>
+        </div>
+
+        <div class="glass-panel" id="concierge" data-reveal>
+          <div class="eyebrow">PRIVATE CONSULTATION</div>
+          <h3 class="serif">Speak with our concierge</h3>
+          <p class="muted">Planning a new residence, renovation, or multi-villa project? Leave your details for a tailored callback.</p>
+          <form onsubmit="submitInquiry(event)">
+            <div class="field-row">
+              <div class="field">
+                <label>Full Name</label>
+                <input id="inq-name" required />
+              </div>
+              <div class="field">
+                <label>Phone (Optional)</label>
+                <input id="inq-phone" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Email Address</label>
+              <input id="inq-email" type="email" required />
+            </div>
+            <div class="field">
+              <label>Message</label>
+              <textarea id="inq-msg" rows="3" placeholder="Tell us about your home or preferred timeline…" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-ghost" style="width:100%">Request Consultation</button>
+          </form>
+          <div id="inq-result"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Newsletter -->
+  <section style="padding-top:10px">
+    <div class="container">
+      <div class="newsletter-bar" data-reveal>
+        <div>
+          <div class="eyebrow" style="margin-bottom:8px">PRIVATE INVITATIONS</div>
+          <h3 class="serif" style="font-size:30px">Seasonal editions &amp; home living notes.</h3>
+        </div>
+        <form class="newsletter-form" onsubmit="subscribeNewsletter(event)">
+          <input id="nl-email" type="email" placeholder="Enter your email" required />
+          <button type="submit" class="btn btn-primary">Subscribe</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-inner">
+      <div>
+        <strong style="color:var(--ink)">AquaControl</strong> · Architectural Water Living<br />
+        <span id="footer-contact">concierge@aquacontrol.in · +91 80 4120 8890</span>
+      </div>
+      <div class="footer-links">
+        <a href="#collection">Collection</a>
+        <a href="#story">Experience</a>
+        <a href="#track">Track Order</a>
+        <a href="#concierge">Concierge</a>
+        <a href="/store-admin">Website Admin</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shared Overlay -->
+  <div class="overlay" id="overlay" onclick="closeAllOverlays()"></div>
+
+  <!-- Slide-out Shopping Bag Drawer -->
+  <aside class="drawer" id="cart-drawer" aria-label="Shopping Bag">
+    <div class="drawer-head">
+      <div>
+        <h3 class="serif" style="font-size:24px">Your Bag</h3>
+        <span style="font-size:11.5px;color:var(--ink-dim)" id="ship-hint">Free white-glove delivery over ₹10,000</span>
+      </div>
+      <button class="icon-btn" onclick="closeAllOverlays()">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="ship-meter"><span id="ship-bar" style="width:0%"></span></div>
+      <div id="cart-items"></div>
+      <div style="margin-top:18px;display:flex;gap:8px">
+        <input id="promo-input" placeholder="Promo code (e.g. WELCOME10)" style="flex:1;padding:10px 14px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);color:var(--ink);font-size:12.5px" />
+        <button class="btn btn-ghost btn-sm" onclick="applyPromo()">Apply</button>
+      </div>
+      <div id="promo-msg"></div>
+    </div>
+    <div class="drawer-foot">
+      <div class="summary-line"><span>Subtotal</span><span id="sum-subtotal">₹0</span></div>
+      <div class="summary-line" id="discount-row" style="display:none;color:var(--ok)"><span>Discount</span><span id="sum-discount">-₹0</span></div>
+      <div class="summary-line"><span>Delivery</span><span id="sum-shipping">₹0</span></div>
+      <div class="summary-total"><span>Total</span><span id="sum-total">₹0</span></div>
+      <button class="btn btn-primary" style="width:100%" onclick="openCheckout()">Proceed to Checkout</button>
+    </div>
+  </aside>
+
+  <!-- Quick View Modal -->
+  <div class="modal" id="qv-modal">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+      <button class="icon-btn" onclick="closeAllOverlays()">✕</button>
+    </div>
+    <div id="qv-content"></div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div class="modal" id="checkout-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+      <h3 class="serif" style="font-size:28px">Complete Your Order</h3>
+      <button class="icon-btn" onclick="closeAllOverlays()">✕</button>
+    </div>
+    <div id="checkout-body"></div>
+  </div>
+
+  <!-- Separate Store Customer Account Modal -->
+  <div class="modal" id="account-modal" style="width:min(520px,94vw)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h3 class="serif" style="font-size:26px">Store Account</h3>
+      <button class="icon-btn" onclick="closeAllOverlays()">✕</button>
+    </div>
+    <div id="account-body"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/scene3d.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

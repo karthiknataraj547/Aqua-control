@@ -16,6 +16,7 @@ infra/emqx/certs/*
 *.sqlite3
 pgdata/
 aquacontrol-data/
+.wrangler/
 infra/postgres/init/004_seed.sql
 
 # Node / Next.js

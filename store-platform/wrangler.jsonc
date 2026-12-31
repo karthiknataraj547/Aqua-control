@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/wrangler",
+  "name": "aquacontrol-store",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-30",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "STORE_DB",
+      "database_name": "aquacontrol-store-db",
+      "database_id": "REPLACE_WITH_STORE_D1_DATABASE_ID"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
