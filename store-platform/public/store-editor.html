@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Theme Editor — AquaControl Store</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; font-family: "Inter", -apple-system, sans-serif; background: #f1f2f4; color: #1a1a1a; }
+    .topbar {
+      height: 54px; background: #ffffff; border-bottom: 1px solid #e1e3e5;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 14px; gap: 12px;
+    }
+    .tb-left, .tb-center, .tb-right { display: flex; align-items: center; gap: 8px; }
+    .tb-title { font-size: 13.5px; font-weight: 600; color: #202223; }
+    .status-pill { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #e3f1df; color: #108043; }
+    .status-pill.dirty { background: #fff4d6; color: #8a6100; }
+    .vp-group { display: inline-flex; background: #f1f2f4; border-radius: 8px; padding: 2px; gap: 2px; }
+    .vp-btn {
+      border: 0; background: transparent; padding: 5px 11px; border-radius: 6px;
+      font-family: inherit; font-size: 12px; font-weight: 500; color: #5c5f62; cursor: pointer;
+    }
+    .vp-btn.active { background: #fff; color: #1a1a1a; box-shadow: 0 1px 2px rgba(0,0,0,0.08); font-weight: 600; }
+    .btn {
+      border: 1px solid #c9cccf; background: #fff; color: #202223; border-radius: 8px;
+      padding: 6px 12px; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { background: #f6f6f7; }
+    .btn-save { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+    .btn-save:hover { background: #0284c7; border-color: #0284c7; }
+    .btn-save:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .workspace { display: flex; height: calc(100vh - 54px); }
+    .sidebar {
+      width: 312px; background: #ffffff; border-right: 1px solid #e1e3e5;
+      display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
+    }
+    .sb-head {
+      padding: 13px 16px; border-bottom: 1px solid #e1e3e5;
+      display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600;
+    }
+    .sb-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #e1e3e5; }
+    .sb-tab {
+      border: 0; background: transparent; padding: 10px; font-family: inherit; font-size: 12px; font-weight: 600;
+      color: #6d7175; cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .sb-tab.active { color: #0284c7; border-bottom-color: #0284c7; }
+    .sb-body { flex: 1; overflow-y: auto; padding: 12px; }
+
+    .sec-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 9px 10px; border-radius: 8px; border: 1px solid transparent;
+      cursor: pointer; margin-bottom: 3px; font-size: 13px; font-weight: 500;
+    }
+    .sec-row:hover { background: #f6f6f7; }
+    .sec-row.hidden-sec { opacity: 0.5; }
+    .sec-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+    .sec-grip { color: #9ca3af; font-size: 11px; }
+    .sec-actions { display: flex; align-items: center; gap: 2px; }
+    .mini-btn {
+      width: 24px; height: 24px; border: 0; background: transparent; border-radius: 5px;
+      cursor: pointer; color: #5c5f62; font-size: 12px; display: grid; place-items: center;
+    }
+    .mini-btn:hover { background: #e5e7eb; color: #111; }
+    .back-link { border: 0; background: none; color: #0284c7; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 11.5px; font-weight: 600; color: #404448; margin-bottom: 5px; }
+    .field input, .field textarea, .field select {
+      width: 100%; padding: 8px 10px; border: 1px solid #c9cccf; border-radius: 7px;
+      font-family: inherit; font-size: 12.5px; color: #1a1a1a; background: #fff; outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: #0284c7; }
+    .field-toggle {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border: 1px solid #e1e3e5; border-radius: 8px; background: #f9fafb; margin-bottom: 14px; font-size: 12.5px; font-weight: 500;
+    }
+    .field-toggle input { width: 16px; height: 16px; accent-color: #0284c7; }
+
+    .preview-pane {
+      flex: 1; display: flex; justify-content: center; align-items: flex-start;
+      padding: 18px; overflow: auto; background: #e8eaed;
+    }
+    .preview-frame-wrap {
+      width: 100%; height: 100%; background: #fff; border-radius: 10px;
+      overflow: hidden; box-shadow: 0 12px 38px rgba(0,0,0,0.12);
+      transition: width 0.25s ease;
+    }
+    .preview-frame-wrap.tablet { width: 768px; max-width: 100%; }
+    .preview-frame-wrap.mobile { width: 390px; max-width: 100%; }
+    iframe { width: 100%; height: 100%; border: 0; display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="tb-left">
+      <a href="/store-admin" class="btn">← Exit</a>
+      <span class="tb-title">AquaControl Theme Editor</span>
+      <span class="status-pill" id="save-pill">Published</span>
+    </div>
+    <div class="tb-center">
+      <div class="vp-group">
+        <button class="vp-btn active" onclick="setViewport('desktop', this)">Desktop</button>
+        <button class="vp-btn" onclick="setViewport('tablet', this)">Tablet</button>
+        <button class="vp-btn" onclick="setViewport('mobile', this)">Mobile</button>
+      </div>
+    </div>
+    <div class="tb-right">
+      <button class="btn" onclick="undo()" id="btn-undo" disabled>Undo</button>
+      <button class="btn" onclick="redo()" id="btn-redo" disabled>Redo</button>
+      <button class="btn" onclick="discardChanges()" id="btn-discard" disabled>Discard</button>
+      <button class="btn btn-save" onclick="publish()" id="btn-save" disabled>Save &amp; Publish</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="sb-tabs">
+        <button class="sb-tab active" id="tab-sections" onclick="switchMode('sections')">Sections</button>
+        <button class="sb-tab" id="tab-theme" onclick="switchMode('theme')">Theme &amp; SEO</button>
+      </div>
+      <div class="sb-head" id="sb-head">
+        <span>Home page</span>
+        <span style="font-size:11px;color:#6d7175">Reorder or click</span>
+      </div>
+      <div class="sb-body" id="sb-body">Loading…</div>
+    </aside>
+
+    <main class="preview-pane">
+      <div class="preview-frame-wrap" id="frame-wrap">
+        <iframe id="preview-frame" src="/?preview=1" title="Live Storefront Preview"></iframe>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const DEFAULT_ORDER = ["spec_strip", "collection", "demo_3d", "how_it_works", "statement", "track_concierge", "newsletter"];
+    const SECTION_META = {
+      announcement: { label: "Announcement Bar", toggle: "show_announcement", anchor: "announcement-bar", fixed: true },
+      header: { label: "Header Navigation", anchor: "nav-wrap", fixed: true },
+      hero: { label: "Hero Banner", anchor: "top", fixed: true },
+      spec_strip: { label: "Feature Spec Strip", toggle: "show_spec_strip", anchor: "sec-spec-strip" },
+      collection: { label: "Editions Collection", toggle: "show_collection", anchor: "collection" },
+      demo_3d: { label: "3D Product Showcase", toggle: "show_demo_3d", anchor: "demo-3d" },
+      how_it_works: { label: "3D How It Works Cutaway", toggle: "show_how_it_works", anchor: "how" },
+      statement: { label: "Editorial Quote", toggle: "show_statement", anchor: "sec-statement" },
+      track_concierge: { label: "Tracking & Consultation", toggle: "show_track", anchor: "track" },
+      newsletter: { label: "Newsletter Band", toggle: "show_newsletter", anchor: "sec-newsletter" },
+      footer: { label: "Footer", anchor: "site-footer", fixed: true },
+    };
+
+    let savedSnapshot = {};
+    let draft = {};
+    let history = [];
+    let historyIdx = -1;
+    let mode = "sections";
+    let editingSection = null;
+
+    function getOrder() {
+      try {
+        const arr = JSON.parse(draft.sections_order || "[]");
+        if (Array.isArray(arr) && arr.length) return arr.filter((k) => SECTION_META[k] && !SECTION_META[k].fixed);
+      } catch {}
+      return [...DEFAULT_ORDER];
+    }
+
+    function pushHistory() {
+      history = history.slice(0, historyIdx + 1);
+      history.push(JSON.stringify(draft));
+      if (history.length > 30) history.shift();
+      historyIdx = history.length - 1;
+      syncDirty();
+    }
+
+    function syncDirty() {
+      const dirty = JSON.stringify(draft) !== JSON.stringify(savedSnapshot);
+      const pill = document.getElementById("save-pill");
+      pill.textContent = dirty ? "Unsaved changes" : "Published";
+      pill.classList.toggle("dirty", dirty);
+      document.getElementById("btn-save").disabled = !dirty;
+      document.getElementById("btn-discard").disabled = !dirty;
+      document.getElementById("btn-undo").disabled = historyIdx <= 0;
+      document.getElementById("btn-redo").disabled = historyIdx >= history.length - 1;
+    }
+
+    function sendPreview(scrollAnchor) {
+      const frame = document.getElementById("preview-frame");
+      if (frame?.contentWindow) {
+        frame.contentWindow.postMessage({ type: "AQC_CMS_PREVIEW", settings: draft, scrollTo: scrollAnchor || null }, "*");
+      }
+    }
+
+    function setKey(k, v, anchor) {
+      draft[k] = v;
+      pushHistory();
+      sendPreview(anchor);
+    }
+
+    function toggleSec(id, ev) {
+      ev.stopPropagation();
+      const tKey = SECTION_META[id].toggle;
+      if (!tKey) return;
+      draft[tKey] = draft[tKey] === "0" ? "1" : "0";
+      pushHistory();
+      sendPreview();
+      renderSidebar();
+    }
+
+    function moveSec(id, dir, ev) {
+      ev.stopPropagation();
+      const order = getOrder();
+      const i = order.indexOf(id);
+      const j = i + dir;
+      if (i === -1 || j < 0 || j >= order.length) return;
+      [order[i], order[j]] = [order[j], order[i]];
+      draft.sections_order = JSON.stringify(order);
+      pushHistory();
+      sendPreview(SECTION_META[id].anchor);
+      renderSidebar();
+    }
+
+    function undo() {
+      if (historyIdx <= 0) return;
+      historyIdx--;
+      draft = JSON.parse(history[historyIdx]);
+      syncDirty();
+      sendPreview();
+      renderSidebar();
+    }
+    function redo() {
+      if (historyIdx >= history.length - 1) return;
+      historyIdx++;
+      draft = JSON.parse(history[historyIdx]);
+      syncDirty();
+      sendPreview();
+      renderSidebar();
+    }
+    function discardChanges() {
+      draft = JSON.parse(JSON.stringify(savedSnapshot));
+      pushHistory();
+      sendPreview();
+      renderSidebar();
+    }
+
+    function setViewport(vp, btn) {
+      document.querySelectorAll(".vp-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const wrap = document.getElementById("frame-wrap");
+      wrap.classList.remove("tablet", "mobile");
+      if (vp !== "desktop") wrap.classList.add(vp);
+    }
+
+    function switchMode(m) {
+      mode = m;
+      editingSection = null;
+      document.getElementById("tab-sections").classList.toggle("active", m === "sections");
+      document.getElementById("tab-theme").classList.toggle("active", m === "theme");
+      renderSidebar();
+    }
+
+    const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
+    function fieldText(key, label, area = false, ph = "") {
+      if (area) {
+        return `<div class="field"><label>${label}</label><textarea rows="3" placeholder="${ph}" oninput="setKey('${key}', this.value)">${esc(draft[key])}</textarea></div>`;
+      }
+      return `<div class="field"><label>${label}</label><input value="${esc(draft[key])}" placeholder="${ph}" oninput="setKey('${key}', this.value)" /></div>`;
+    }
+
+    function fieldSelect(key, label, opts) {
+      return `<div class="field"><label>${label}</label><select onchange="setKey('${key}', this.value)">
+        ${opts.map(([val, lbl]) => `<option value="${val}" ${draft[key] === val ? "selected" : ""}>${lbl}</option>`).join("")}
+      </select></div>`;
+    }
+
+    function renderInspector(id) {
+      const m = SECTION_META[id];
+      const head = document.getElementById("sb-head");
+      head.innerHTML = `<button class="back-link" onclick="editingSection=null;renderSidebar()">← Sections</button><span>${m.label}</span>`;
+      const body = document.getElementById("sb-body");
+      let html = "";
+      if (m.toggle) {
+        const checked = draft[m.toggle] !== "0";
+        html += `<label class="field-toggle"><span>Show section</span><input type="checkbox" ${checked ? "checked" : ""} onchange="setKey('${m.toggle}', this.checked ? '1' : '0', '${m.anchor}')" /></label>`;
+      }
+
+      if (id === "announcement") {
+        html += fieldText("announcement", "Banner message", true);
+      } else if (id === "header") {
+        html += fieldText("brand_name", "Brand wordmark");
+      } else if (id === "hero") {
+        html += fieldText("hero_eyebrow", "Eyebrow label");
+        html += fieldText("hero_title", "Headline");
+        html += fieldText("hero_subtitle", "Subtitle", true);
+        html += fieldText("hero_image_url", "Background photo URL", false, "/images/hero-home.jpg");
+        html += fieldSelect("layout_hero_height", "Section height", [["compact","Compact"],["standard","Standard"],["tall","Tall Cinema"]]);
+        html += fieldSelect("layout_hero_align", "Text alignment", [["left","Left Editorial"],["center","Centered"]]);
+        html += fieldText("hero_cta_primary_text", "Primary button label");
+        html += fieldText("hero_cta_primary_link", "Primary button link");
+        html += fieldText("hero_cta_secondary_text", "Secondary button label");
+        html += fieldText("hero_cta_secondary_link", "Secondary button link");
+      } else if (id === "collection") {
+        html += fieldSelect("layout_collection_cols", "Desktop columns", [["2","2 Columns (Gallery)"],["3","3 Columns"],["4","4 Columns"]]);
+        html += `<p style="font-size:12px;color:#6d7175;line-height:1.5">Edit products, descriptions, prices, finishes, and stock inside <a href="/store-admin" style="color:#0284c7">Store Admin → Products</a>.</p>`;
+      } else if (id === "statement") {
+        html += fieldText("statement_quote", "Quote text", true);
+        html += fieldText("statement_cite", "Citation");
+      } else if (id === "track_concierge") {
+        html += `<label class="field-toggle"><span>Show Consultation form</span><input type="checkbox" ${draft.show_concierge !== "0" ? "checked" : ""} onchange="setKey('show_concierge', this.checked ? '1' : '0', 'concierge')" /></label>`;
+        html += fieldText("support_email", "Contact email");
+        html += fieldText("support_phone", "Contact phone");
+      } else if (id === "footer") {
+        html += fieldText("footer_tagline", "Brand description", true);
+        html += fieldText("footer_address", "Location / address");
+        html += fieldText("footer_copyright", "Copyright line");
+        html += fieldText("social_instagram", "Instagram URL", false, "https://instagram.com/...");
+        html += fieldText("social_youtube", "YouTube URL");
+        html += fieldText("social_linkedin", "LinkedIn URL");
+        html += fieldText("social_x", "X / Twitter URL");
+      } else {
+        html += `<p style="font-size:12px;color:#6d7175;line-height:1.5">Use the toggle above or reorder this section with the ↑ / ↓ buttons in the section tree.</p>`;
+      }
+
+      body.innerHTML = html;
+      sendPreview(m.anchor);
+    }
+
+    function renderSidebar() {
+      const head = document.getElementById("sb-head");
+      const body = document.getElementById("sb-body");
+
+      if (mode === "theme") {
+        head.innerHTML = `<span>Global Theme &amp; SEO</span>`;
+        body.innerHTML = `
+          ${fieldText("brand_name", "Global Brand Name")}
+          ${fieldText("seo_title", "SEO Page Title")}
+          ${fieldText("seo_description", "SEO Meta Description", true)}
+          ${fieldText("seo_keywords", "SEO Keywords")}
+          ${fieldText("seo_canonical_url", "Canonical URL", false, "https://yourdomain.com/")}
+          ${fieldText("seo_og_image", "Social Share Image URL")}
+          ${fieldSelect("seo_robots", "Search indexing", [["index, follow","Public (index, follow)"],["noindex, nofollow","Hidden (noindex)"]])}
+          <div class="field"><label>Free shipping threshold (₹)</label><input type="number" value="${Math.round(Number(draft.free_shipping_threshold_cents || 1000000) / 100)}" oninput="setKey('free_shipping_threshold_cents', String(Math.max(0, Number(this.value||0))*100))" /></div>`;
+        return;
+      }
+
+      if (editingSection) return renderInspector(editingSection);
+
+      head.innerHTML = `<span>Home page</span><span style="font-size:11px;color:#6d7175">Reorder or edit</span>`;
+      const order = getOrder();
+      const row = (id, idx, total) => {
+        const m = SECTION_META[id];
+        const hidden = m.toggle && draft[m.toggle] === "0";
+        return `
+          <div class="sec-row ${hidden ? "hidden-sec" : ""}" onclick="editingSection='${id}';renderSidebar()">
+            <div class="sec-left">
+              <span class="sec-grip">${m.fixed ? "·" : "⋮⋮"}</span>
+              <span>${m.label}</span>
+            </div>
+            <div class="sec-actions">
+              ${!m.fixed ? `<button class="mini-btn" title="Move up" ${idx === 0 ? "disabled" : ""} onclick="moveSec('${id}', -1, event)">↑</button>` : ""}
+              ${!m.fixed ? `<button class="mini-btn" title="Move down" ${idx === total - 1 ? "disabled" : ""} onclick="moveSec('${id}', 1, event)">↓</button>` : ""}
+              ${m.toggle ? `<button class="mini-btn" title="${hidden ? "Show" : "Hide"}" onclick="toggleSec('${id}', event)">${hidden ? "◌" : "●"}</button>` : ""}
+            </div>
+          </div>`;
+      };
+
+      body.innerHTML =
+        `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;padding:4px 8px 6px">Header</div>` +
+        row("announcement", 0, 1) +
+        row("header", 0, 1) +
+        row("hero", 0, 1) +
+        `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;padding:12px 8px 6px">Template Sections</div>` +
+        order.map((id, idx) => row(id, idx, order.length)).join("") +
+        `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;padding:12px 8px 6px">Footer</div>` +
+        row("footer", 0, 1);
+    }
+
+    async function publish() {
+      const btn = document.getElementById("btn-save");
+      btn.textContent = "Saving…"; btn.disabled = true;
+      const res = await fetch("/api/store-admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      if (res.status === 401) { location.href = "/store-admin/login"; return; }
+      if (res.ok) {
+        savedSnapshot = JSON.parse(JSON.stringify(draft));
+        btn.textContent = "Save & Publish";
+        syncDirty();
+      } else {
+        btn.textContent = "Save & Publish"; btn.disabled = false;
+        alert("Failed to save theme settings.");
+      }
+    }
+
+    async function init() {
+      const res = await fetch("/api/store-admin/settings");
+      if (res.status === 401) { location.href = "/store-admin/login"; return; }
+      const d = await res.json();
+      savedSnapshot = JSON.parse(JSON.stringify(d.settings || {}));
+      if (!savedSnapshot.sections_order) savedSnapshot.sections_order = JSON.stringify(DEFAULT_ORDER);
+      draft = JSON.parse(JSON.stringify(savedSnapshot));
+      pushHistory();
+      renderSidebar();
+      document.getElementById("preview-frame").addEventListener("load", () => sendPreview());
+    }
+
+    init();
+  </script>
+</body>
+</html>

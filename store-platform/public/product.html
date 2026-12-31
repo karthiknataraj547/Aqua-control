@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- PRODUCT_SEO_START -->
+  <title>AquaControl Edition — Smart Overhead Tank Controller</title>
+  <meta name="description" content="Explore AquaControl Smart Overhead Tank Controller editions with interactive 3D view, finishes, warranty details, and direct checkout." />
+  <!-- PRODUCT_SEO_END -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .pdp-wrap { max-width: 1280px; margin: 0 auto; padding: 36px 28px 96px; }
+    .crumbs { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-3); margin-bottom: 28px; }
+    .crumbs a { color: var(--ink-2); text-decoration: none; }
+    .crumbs a:hover { color: var(--ink); }
+    .pdp-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 56px; align-items: start; }
+    .viewer-box { position: relative; border-radius: 18px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); aspect-ratio: 4 / 3.6; }
+    .viewer-box img, .viewer-box canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .viewer-box canvas { cursor: grab; touch-action: none; }
+    .viewer-box canvas:active { cursor: grabbing; }
+    .viewer-toggle {
+      position: absolute; bottom: 16px; left: 16px;
+      display: inline-flex; background: rgba(255,255,255,0.92); backdrop-filter: blur(12px);
+      border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px;
+    }
+    .viewer-toggle button {
+      border: 0; background: transparent; padding: 7px 14px; border-radius: 999px;
+      font-family: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); cursor: pointer;
+    }
+    .viewer-toggle button.active { background: var(--ink); color: #fff; }
+    .viewer-hint {
+      position: absolute; bottom: 20px; right: 18px; font-size: 11px; color: var(--ink-3);
+      background: rgba(255,255,255,0.85); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+    }
+    .pdp-info { position: sticky; top: 92px; }
+    .pdp-info h1 { font-size: clamp(34px, 3.6vw, 48px); line-height: 1.02; margin-bottom: 10px; }
+    .pdp-sub { font-size: 15.5px; color: var(--ink-2); margin-bottom: 18px; }
+    .pdp-price-row { display: flex; align-items: baseline; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+    .pdp-price { font-size: 28px; font-weight: 700; }
+    .pdp-compare { font-size: 15px; color: var(--ink-3); text-decoration: line-through; }
+    .pdp-save { font-size: 11.5px; font-weight: 700; color: var(--ok); background: #ecfdf5; padding: 3px 9px; border-radius: 999px; }
+    .pdp-desc { font-size: 14.5px; color: var(--ink-2); line-height: 1.68; margin-bottom: 22px; }
+    .pdp-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; color: var(--ink-3); margin-bottom: 8px; }
+    .pdp-actions { display: grid; grid-template-columns: 112px 1fr; gap: 10px; margin: 18px 0 10px; }
+    .qty-stepper { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; border: 1px solid var(--line); border-radius: 999px; height: 48px; }
+    .qty-stepper button { border: 0; background: transparent; font-size: 18px; cursor: pointer; color: var(--ink); }
+    .qty-stepper span { text-align: center; font-weight: 600; font-size: 14px; }
+    .meta-table { margin-top: 24px; border-top: 1px solid var(--line); }
+    .meta-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--stone); font-size: 13.5px; }
+    .meta-row span { color: var(--ink-3); }
+    .meta-row strong { font-weight: 600; color: var(--ink); }
+    .accordions { margin-top: 64px; border-top: 1px solid var(--line); max-width: 820px; }
+    .accordions details { border-bottom: 1px solid var(--line); padding: 20px 0; }
+    .accordions summary { font-size: 16px; font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+    .accordions summary::after { content: "+"; font-weight: 400; font-size: 20px; color: var(--ink-3); }
+    .accordions details[open] summary::after { content: "−"; }
+    .accordions p, .accordions li { font-size: 14px; color: var(--ink-2); line-height: 1.65; margin-top: 10px; }
+    .accordions ul { padding-left: 18px; margin-top: 8px; }
+    .related { margin-top: 88px; padding-top: 48px; border-top: 1px solid var(--line); }
+    @media (max-width: 900px) { .pdp-grid { grid-template-columns: 1fr; gap: 32px; } .pdp-info { position: relative; top: 0; } }
+  </style>
+</head>
+<body>
+  <div class="nav-wrap scrolled">
+    <nav class="nav">
+      <a class="brand" href="/">
+        <svg class="brand-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" opacity="0.24"/>
+          <path d="M12 5.2C12 5.2 7 10.6 7 14.2a5 5 0 0 0 10 0c0-3.6-5-9-5-9Z" fill="#0284c7"/>
+        </svg>
+        <span>AquaControl</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/#collection">Editions</a></li>
+        <li><a href="/#demo-3d">3D Showcase</a></li>
+        <li><a href="/#how">How It Works</a></li>
+        <li><a href="/#track">Track Order</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="btn btn-dark btn-sm" onclick="location.href='/?openBag=1'">Bag <span class="bag-count" id="pdp-bag-count">0</span></button>
+      </div>
+    </nav>
+  </div>
+
+  <main class="pdp-wrap" id="pdp-root">
+    <p style="color:var(--ink-3)">Loading edition details…</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-bottom" style="padding-top:0">
+      <span>© 2026 AquaControl — Smart Overhead Tank Water Controller</span>
+      <div class="footer-legal">
+        <a href="/" style="color:rgba(255,255,255,0.75);text-decoration:none">Storefront</a>
+        <span>·</span>
+        <a href="/store-admin" style="color:rgba(255,255,255,0.75);text-decoration:none">Store Admin</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+  <script src="/product3d.js"></script>
+  <script>
+    const fmtInr = (c) => "₹" + Math.round((Number(c) || 0) / 100).toLocaleString("en-IN");
+    const slug = location.pathname.split("/products/")[1]?.split("/")[0] || "";
+    let qty = 1;
+    let selectedFinish = "";
+    let currentProduct = null;
+    let viewer = null;
+
+    function updateBagCount() {
+      const cart = JSON.parse(localStorage.getItem("aqc_store_cart") || "[]");
+      document.getElementById("pdp-bag-count").textContent = cart.reduce((s, i) => s + i.qty, 0);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg; t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2400);
+    }
+
+    function addCurrent(goCheckout = false) {
+      if (!currentProduct) return;
+      const cart = JSON.parse(localStorage.getItem("aqc_store_cart") || "[]");
+      const ex = cart.find((i) => i.productId === currentProduct.id && i.finish === selectedFinish);
+      if (ex) ex.qty = Math.min(20, ex.qty + qty);
+      else cart.push({ productId: currentProduct.id, finish: selectedFinish, qty });
+      localStorage.setItem("aqc_store_cart", JSON.stringify(cart));
+      updateBagCount();
+      if (goCheckout) location.href = "/?openBag=1";
+      else showToast(`Added ${qty} × ${currentProduct.name} to bag`);
+    }
+
+    function setMode(mode) {
+      const img = document.getElementById("pdp-img");
+      const cv = document.getElementById("pdp-canvas");
+      const hint = document.getElementById("pdp-3d-hint");
+      document.getElementById("mode-3d").classList.toggle("active", mode === "3d");
+      document.getElementById("mode-photo").classList.toggle("active", mode === "photo");
+      img.style.display = mode === "photo" ? "block" : "none";
+      cv.style.display = mode === "3d" ? "block" : "none";
+      hint.style.display = mode === "3d" ? "inline-block" : "none";
+      if (mode === "3d" && !viewer) {
+        viewer = window.createAqua3DViewer(cv, { edition: currentProduct.slug, finish: selectedFinish });
+      }
+    }
+
+    function pickFinish(f, btn) {
+      selectedFinish = f;
+      document.querySelectorAll(".finish-pills .pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (viewer) viewer.setFinish(f);
+    }
+
+    const EDITION_SPECS = {
+      "aquacontrol-home": {
+        fit: "Single overhead tank (apartments & homes)",
+        placement: "Utility wall & rooftop tank lid",
+        weather: "Sealed indoor/outdoor finish",
+        inBox: ["AquaControl Home Wall Controller", "Sealed Tank Level Unit", "Mounting Template & Fasteners", "Quick-Start Home Guide", "3-Year Care Warranty Card"],
+      },
+      "aquacontrol-villa": {
+        fit: "Independent houses & rooftop terraces",
+        placement: "All-season exposed rooftop & wall",
+        weather: "All-weather UV & rain resistant",
+        inBox: ["Circular Wall Controller", "Domed Rooftop Tank Unit", "Protective Mounting Bracket", "Priority Setup Concierge Voucher", "5-Year Signature Warranty Card"],
+      },
+      "aquacontrol-estate": {
+        fit: "Multi-tank villas & gated properties",
+        placement: "Main & guest residence reserves",
+        weather: "All-season architectural finish",
+        inBox: ["Two Rooftop Tank Units", "Central Pearl Wall Hub", "Calibration & Setup Consultation", "Estate Concierge Priority Card", "5-Year Replacement Warranty"],
+      },
+      "aquacontrol-care-kit": {
+        fit: "Compatible with all AquaControl editions",
+        placement: "Annual home care kit",
+        weather: "Protective keepsake box",
+        inBox: ["Two Brushed Protective Tank Caps", "Optical Glass Sampling Vessel", "Lint-Free Microfiber Cloth", "Annual Care Checklist"],
+      },
+    };
+
+    async function load() {
+      updateBagCount();
+      const res = await fetch("/api/store/products");
+      const data = await res.json();
+      const list = data.products || [];
+      const p = list.find((x) => x.slug === slug) || list[0];
+      if (!p) {
+        document.getElementById("pdp-root").innerHTML = `<p>Product not found. <a href="/">Return to storefront</a>.</p>`;
+        return;
+      }
+      currentProduct = p;
+      selectedFinish = (p.finishes && p.finishes[0]) || "Pearl White";
+      const extra = EDITION_SPECS[p.slug] || EDITION_SPECS["aquacontrol-home"];
+      const save = p.compare_at_cents && p.compare_at_cents > p.price_cents ? p.compare_at_cents - p.price_cents : 0;
+      const related = list.filter((x) => x.id !== p.id).slice(0, 3);
+
+      document.getElementById("pdp-root").innerHTML = `
+        <div class="crumbs">
+          <a href="/">Home</a><span>/</span><a href="/#collection">Editions</a><span>/</span><span>${p.name}</span>
+        </div>
+        <div class="pdp-grid">
+          <div>
+            <div class="viewer-box">
+              <img id="pdp-img" src="${p.image_url}" alt="${p.name}" style="display:none" />
+              <canvas id="pdp-canvas"></canvas>
+              <div class="viewer-toggle">
+                <button id="mode-3d" class="active" onclick="setMode('3d')">3D View</button>
+                <button id="mode-photo" onclick="setMode('photo')">Studio Photo</button>
+              </div>
+              <span class="viewer-hint" id="pdp-3d-hint">Drag 360° to inspect</span>
+            </div>
+          </div>
+          <div class="pdp-info">
+            <div class="kicker">${p.category}</div>
+            <h1 class="serif">${p.name}</h1>
+            <p class="pdp-sub">${p.subtitle}</p>
+            <div class="pdp-price-row">
+              <span class="pdp-price">${fmtInr(p.price_cents)}</span>
+              ${p.compare_at_cents && p.compare_at_cents > p.price_cents ? `<span class="pdp-compare">${fmtInr(p.compare_at_cents)}</span>` : ""}
+              ${save > 0 ? `<span class="pdp-save">Save ${fmtInr(save)}</span>` : ""}
+            </div>
+            <p class="pdp-desc">${p.description}</p>
+
+            <div class="pdp-label">Finish</div>
+            <div class="finish-pills">
+              ${(p.finishes || ["Pearl White"]).map((f) => `<button class="pill ${f === selectedFinish ? "active" : ""}" onclick="pickFinish('${f}', this)">${f}</button>`).join("")}
+            </div>
+
+            <div class="pdp-actions">
+              <div class="qty-stepper">
+                <button onclick="qty=Math.max(1,qty-1);document.getElementById('q-val').textContent=qty">−</button>
+                <span id="q-val">1</span>
+                <button onclick="qty=Math.min(10,qty+1);document.getElementById('q-val').textContent=qty">+</button>
+              </div>
+              <button class="btn btn-dark" ${p.stock_qty <= 0 ? "disabled" : ""} onclick="addCurrent(false)">
+                ${p.stock_qty <= 0 ? "Out of stock" : "Add to bag"}
+              </button>
+            </div>
+            <button class="btn btn-outline" style="width:100%" ${p.stock_qty <= 0 ? "disabled" : ""} onclick="addCurrent(true)">Buy it now</button>
+
+            <div class="meta-table">
+              <div class="meta-row"><span>Ideal fit</span><strong>${extra.fit}</strong></div>
+              <div class="meta-row"><span>Placement</span><strong>${extra.placement}</strong></div>
+              <div class="meta-row"><span>Build</span><strong>${extra.weather}</strong></div>
+              <div class="meta-row"><span>Warranty</span><strong>${p.warranty_text || "3-Year Warranty"}</strong></div>
+              <div class="meta-row"><span>Availability</span><strong style="color:${p.stock_qty > 0 ? "var(--ok)" : "var(--err)"}">${p.stock_qty > 0 ? `In stock (${p.stock_qty})` : "Out of stock"}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordions">
+          <details open>
+            <summary>Key highlights</summary>
+            <ul>${(p.highlights || []).map((h) => `<li>${h}</li>`).join("")}</ul>
+          </details>
+          <details>
+            <summary>What's in the box</summary>
+            <ul>${extra.inBox.map((b) => `<li>${b}</li>`).join("")}</ul>
+          </details>
+          <details>
+            <summary>Delivery &amp; scheduling</summary>
+            <p>Complimentary insured doorstep delivery on orders over ₹10,000 across India. Pay via UPI, Credit/Debit Card, or Cash on Delivery. Dispatch tracking is updated live on our Order Tracking page.</p>
+          </details>
+          <details>
+            <summary>Warranty &amp; home care</summary>
+            <p>Every edition is backed by ${p.warranty_text || "comprehensive home warranty coverage"} and direct support from our Bengaluru customer care team.</p>
+          </details>
+        </div>
+
+        <div class="related">
+          <div class="kicker">Explore More</div>
+          <h2 class="h2" style="margin-bottom:32px;font-size:32px">Other editions</h2>
+          <div class="products-grid cols-3">
+            ${related.map((r) => `
+              <article class="product-card">
+                <a href="/products/${r.slug}" class="product-media" style="display:block">
+                  <img src="${r.image_url}" alt="${r.name}" loading="lazy" />
+                </a>
+                <div class="product-meta">
+                  <div><div class="product-title">${r.name}</div><div class="product-sub">${r.subtitle}</div></div>
+                  <div class="product-pricing"><span class="price">${fmtInr(r.price_cents)}</span></div>
+                </div>
+                <div class="product-footer">
+                  <a href="/products/${r.slug}" class="product-link" style="text-decoration:none">View edition</a>
+                </div>
+              </article>`).join("")}
+          </div>
+        </div>`;
+
+      viewer = window.createAqua3DViewer(document.getElementById("pdp-canvas"), {
+        edition: p.slug,
+        finish: selectedFinish,
+      });
+    }
+
+    load();
+  </script>
+</body>
+</html>

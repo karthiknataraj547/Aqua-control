@@ -766,3 +766,26 @@ footer {
 @media (max-width: 560px) {
   .footer-grid { grid-template-columns: 1fr; }
 }
+
+/* Interactive 3D Product Turntable Demo Band */
+.demo3d-band { background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 108px 28px; }
+.demo3d-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 56px; align-items: center; }
+.demo3d-canvas-wrap {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3.4;
+  background: #f3f5f7;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(10, 20, 28, 0.08);
+}
+.demo3d-canvas-wrap canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.demo3d-canvas-wrap canvas:active { cursor: grabbing; }
+.demo3d-hint {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; color: var(--ink-3); background: rgba(255,255,255,0.88);
+  border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+}
+.demo-label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--ink-3); margin: 14px 0 8px; }
+.demo-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 960px) { .demo3d-grid { grid-template-columns: 1fr; gap: 32px; } .demo3d-band { padding: 72px 20px; } }

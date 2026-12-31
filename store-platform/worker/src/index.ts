@@ -219,10 +219,12 @@ async function ensureSchema(db: D1Database): Promise<void> {
     ["show_track", "1"],
     ["show_concierge", "1"],
     ["show_newsletter", "1"],
-    // Layout settings
+    // Layout & Shopify-style section ordering
     ["layout_hero_align", "left"],
     ["layout_hero_height", "standard"],
     ["layout_collection_cols", "2"],
+    ["show_demo_3d", "1"],
+    ["sections_order", JSON.stringify(["spec_strip", "collection", "demo_3d", "how_it_works", "statement", "track_concierge", "newsletter"])],
     // SEO & Meta settings
     ["seo_title", "AquaControl — Smart Overhead Tank Water Controller"],
     ["seo_description", "Automatic refill, zero rooftop overflow, and dry-run pump protection for modern homes, villas, and multi-tank estates. Insured delivery across India."],
@@ -377,14 +379,20 @@ export default {
           pathname === "/styles.css" ||
           pathname === "/app.js" ||
           pathname === "/scene3d.js" ||
+          pathname === "/product3d.js" ||
           pathname === "/qr.js")
       ) {
         return serveAsset(env, req, pathname);
       }
 
-      // Block direct HTML access to admin files
-      if (pathname === "/store-admin.html" || pathname === "/store-admin-login.html") {
-        return redirect("/store-admin");
+      // Block direct HTML access to internal templates/admin files
+      if (
+        pathname === "/store-admin.html" ||
+        pathname === "/store-admin-login.html" ||
+        pathname === "/store-editor.html" ||
+        pathname === "/product.html"
+      ) {
+        return redirect(pathname === "/product.html" ? "/" : "/store-admin");
       }
 
       // Health
@@ -908,7 +916,7 @@ export default {
           const existing = await env.STORE_DB.prepare(`SELECT * FROM products WHERE id = ?`).bind(id).first<Record<string, unknown>>();
           if (!existing) return json({ error: "Product not found." }, 404);
           await env.STORE_DB.prepare(
-            `UPDATE products SET name = ?, subtitle = ?, price_cents = ?, stock_qty = ?, is_active = ?, is_featured = ? WHERE id = ?`
+            `UPDATE products SET name = ?, subtitle = ?, price_cents = ?, stock_qty = ?, is_active = ?, is_featured = ?, description = ?, warranty_text = ? WHERE id = ?`
           )
             .bind(
               b.name !== undefined ? String(b.name).trim() : existing.name,
@@ -917,6 +925,8 @@ export default {
               b.stockQty !== undefined ? Math.max(0, Number(b.stockQty)) : existing.stock_qty,
               b.isActive !== undefined ? (b.isActive ? 1 : 0) : existing.is_active,
               b.isFeatured !== undefined ? (b.isFeatured ? 1 : 0) : existing.is_featured,
+              b.description !== undefined ? String(b.description).trim() : existing.description,
+              b.warrantyText !== undefined ? String(b.warrantyText).trim() : existing.warranty_text,
               id
             )
             .run();
@@ -1094,7 +1104,7 @@ export default {
         const base = (s.seo_canonical_url || url.origin).replace(/\/+$/, "");
         const today = new Date().toISOString().slice(0, 10);
         const prods = await env.STORE_DB.prepare(`SELECT slug FROM products WHERE is_active = 1`).all<{ slug: string }>();
-        const urls = ["/", "/#collection", "/#how", "/#track", ...prods.results.map((p) => `/#collection-${p.slug}`)];
+        const urls = ["/", "/#collection", "/#how", "/#track", ...prods.results.map((p) => `/products/${p.slug}`)];
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
           .map((u) => `  <url><loc>${base}${u}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq></url>`)
           .join("\n")}\n</urlset>`;
@@ -1102,11 +1112,58 @@ export default {
       }
 
       // ─────────────────────────────────────────────────────────────────────
-      // Page Routes (Storefront + Separate Website Admin Gate)
+      // Dedicated Product Detail Pages (/products/:slug) with JSON-LD SEO
+      // ─────────────────────────────────────────────────────────────────────
+      const pdpMatch = pathname.match(/^\/products\/([a-z0-9-]+)\/?$/i);
+      if (pdpMatch && method === "GET") {
+        const slug = pdpMatch[1].toLowerCase();
+        const prod = await env.STORE_DB.prepare(`SELECT * FROM products WHERE slug = ? AND is_active = 1`)
+          .bind(slug)
+          .first<Record<string, unknown>>();
+        const assetRes = await serveAsset(env, req, "/product.html");
+        let html = await assetRes.text();
+        if (prod) {
+          const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+          const title = esc(`${prod.name} — AquaControl`);
+          const desc = esc(String(prod.subtitle || prod.description || ""));
+          const img = esc(`${url.origin}${prod.image_url}`);
+          const ld = JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: prod.name,
+            description: prod.description,
+            image: [`${url.origin}${prod.image_url}`],
+            brand: { "@type": "Brand", name: "AquaControl" },
+            offers: {
+              "@type": "Offer",
+              priceCurrency: "INR",
+              price: (Number(prod.price_cents) / 100).toFixed(2),
+              availability: Number(prod.stock_qty) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+              url: `${url.origin}/products/${slug}`,
+            },
+          });
+          html = html.replace(
+            /<!--\s*PRODUCT_SEO_START\s*-->[\s\S]*?<!--\s*PRODUCT_SEO_END\s*-->/,
+            `<!-- PRODUCT_SEO_START -->\n  <title>${title}</title>\n  <meta name="description" content="${desc}" />\n  <meta property="og:title" content="${title}" />\n  <meta property="og:description" content="${desc}" />\n  <meta property="og:image" content="${img}" />\n  <script type="application/ld+json">${ld}</script>\n  <!-- PRODUCT_SEO_END -->`
+          );
+        }
+        const h = new Headers(assetRes.headers);
+        h.set("Content-Type", "text/html; charset=utf-8");
+        h.set("Cache-Control", "no-store");
+        return new Response(html, { status: prod ? 200 : 404, headers: h });
+      }
+
+      // ─────────────────────────────────────────────────────────────────────
+      // Page Routes (Storefront + Separate Website Admin Gate + Theme Editor)
       // ─────────────────────────────────────────────────────────────────────
       if (pathname === "/store-admin/login" && method === "GET") {
         if (await getStoreAdmin(req, env)) return redirect("/store-admin");
         return serveAsset(env, req, "/store-admin-login.html");
+      }
+
+      if (pathname === "/store-admin/editor" && method === "GET") {
+        if (!(await getStoreAdmin(req, env))) return redirect("/store-admin/login");
+        return serveAsset(env, req, "/store-editor.html");
       }
 
       if (pathname === "/store-admin" || pathname.startsWith("/store-admin/")) {

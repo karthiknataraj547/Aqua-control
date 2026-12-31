@@ -106,12 +106,28 @@ function applySiteSettings(s) {
   setShow("announcement-bar", s.show_announcement);
   setShow("sec-spec-strip", s.show_spec_strip);
   setShow("collection", s.show_collection);
+  setShow("demo-3d", s.show_demo_3d);
   setShow("how", s.show_how_it_works);
   setShow("sec-statement", s.show_statement);
   setShow("sec-track-block", s.show_track);
   setShow("concierge", s.show_concierge);
   setShow("sec-newsletter", s.show_newsletter);
-  if (s.show_track === "0" && s.show_concierge === "0") setShow("track", "0");
+  const trackWrap = document.getElementById("track");
+  if (trackWrap) trackWrap.style.display = s.show_track === "0" && s.show_concierge === "0" ? "none" : "";
+
+  // Shopify-style live section reordering
+  if (s.sections_order) {
+    try {
+      const root = document.getElementById("cms-sections-root");
+      const order = JSON.parse(s.sections_order);
+      if (root && Array.isArray(order)) {
+        for (const secId of order) {
+          const el = root.querySelector(`[data-section-id="${secId}"]`);
+          if (el) root.appendChild(el);
+        }
+      }
+    } catch {}
+  }
 
   // Social links in footer
   const soc = document.getElementById("footer-social");
@@ -138,11 +154,57 @@ async function bootstrap() {
     applySiteSettings(state.settings);
     renderProducts();
     saveCart();
+    initShowcase3D();
     await loadCurrentUser();
+    if (new URLSearchParams(location.search).get("openBag") === "1") {
+      openCart();
+    }
   } catch {
     document.getElementById("products-grid").innerHTML =
       `<p style="color:var(--err)">Unable to load the collection right now. Please refresh.</p>`;
   }
+}
+
+// Live Shopify-style Theme Editor postMessage receiver
+window.addEventListener("message", (ev) => {
+  if (!ev.data || ev.data.type !== "AQC_CMS_PREVIEW") return;
+  state.settings = { ...state.settings, ...(ev.data.settings || {}) };
+  applySiteSettings(state.settings);
+  if (ev.data.scrollTo) {
+    document.getElementById(ev.data.scrollTo)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+});
+
+// Storefront Interactive 3D Product Turntable Demo Controls
+let showcaseViewer = null;
+let demoRotating = true;
+let demoHalo = true;
+
+function initShowcase3D() {
+  const cv = document.getElementById("showcase-3d-canvas");
+  if (!cv || typeof window.createAqua3DViewer !== "function" || showcaseViewer) return;
+  showcaseViewer = window.createAqua3DViewer(cv, { edition: "aquacontrol-home", finish: "Pearl White" });
+}
+function setDemoEdition(slug, _name, btn) {
+  document.querySelectorAll("#demo-edition-pills .pill").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  if (showcaseViewer) showcaseViewer.setEdition(slug);
+  const link = document.getElementById("demo-pdp-link");
+  if (link) link.href = `/products/${slug}`;
+}
+function setDemoFinish(finish, btn) {
+  document.querySelectorAll("#demo-finish-pills .pill").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  if (showcaseViewer) showcaseViewer.setFinish(finish);
+}
+function toggleDemoRotate() {
+  demoRotating = !demoRotating;
+  if (showcaseViewer) showcaseViewer.setAutoRotate(demoRotating);
+  document.getElementById("btn-demo-rot").textContent = demoRotating ? "Pause rotation" : "Auto-rotate";
+}
+function toggleDemoHalo() {
+  demoHalo = !demoHalo;
+  if (showcaseViewer) showcaseViewer.setHalo(demoHalo);
 }
 
 async function loadCurrentUser() {
@@ -181,13 +243,13 @@ function renderProducts() {
       const out = p.stock_qty <= 0;
       return `
       <article class="product-card">
-        <div class="product-media" onclick="openQuickView('${p.id}')">
+        <a href="/products/${p.slug}" class="product-media" style="display:block">
           <img src="${p.image_url}" alt="${p.name}" loading="lazy" />
           ${p.is_featured ? `<span class="product-badge">Featured</span>` : ""}
-        </div>
+        </a>
         <div class="product-meta">
           <div>
-            <div class="product-title">${p.name}</div>
+            <a href="/products/${p.slug}" class="product-title" style="text-decoration:none">${p.name}</a>
             <div class="product-sub">${p.subtitle}</div>
           </div>
           <div class="product-pricing">
@@ -199,7 +261,7 @@ function renderProducts() {
           <button class="product-link" ${out ? "disabled" : ""} onclick="addToCart('${p.id}', '${defFinish}')">
             ${out ? "Out of stock" : "Add to bag"}
           </button>
-          <button class="product-link product-link-muted" onclick="openQuickView('${p.id}')">View details</button>
+          <a href="/products/${p.slug}" class="product-link product-link-muted" style="text-decoration:none">View edition</a>
         </div>
       </article>`;
     })

@@ -83,8 +83,10 @@
     </div>
   </header>
 
+  <!-- Reorderable Template Sections Root (controlled by Shopify-style Theme Editor) -->
+  <div id="cms-sections-root">
   <!-- Quiet Spec Bar -->
-  <div class="spec-strip" id="sec-spec-strip">
+  <div class="spec-strip" id="sec-spec-strip" data-section-id="spec_strip">
     <div class="spec-inner">
       <div class="spec-item"><strong>Automatic Refill</strong><span>Starts gently before your tank runs low</span></div>
       <div class="spec-item"><strong>Overflow Prevention</strong><span>Stops cleanly at full capacity every time</span></div>
@@ -94,7 +96,7 @@
   </div>
 
   <!-- Seamless Studio Edition Gallery -->
-  <section id="collection">
+  <section id="collection" data-section-id="collection">
     <div class="wrap">
       <div class="collection-head" data-reveal>
         <div>
@@ -115,8 +117,47 @@
     </div>
   </section>
 
+  <!-- Interactive 3D Product Turntable Demonstration -->
+  <section id="demo-3d" class="demo3d-band" data-section-id="demo_3d">
+    <div class="wrap">
+      <div class="demo3d-grid">
+        <div class="demo3d-canvas-wrap" data-reveal>
+          <canvas id="showcase-3d-canvas" aria-label="Interactive 3D product viewer"></canvas>
+          <span class="demo3d-hint">Drag 360° to inspect finish &amp; form</span>
+        </div>
+        <div class="demo3d-controls" data-reveal>
+          <div class="kicker">Interactive 3D Demo</div>
+          <h2 class="h2" style="margin-bottom:14px">Inspect every angle before it arrives.</h2>
+          <p class="sub" style="margin-top:0;margin-bottom:26px">Rotate each edition, preview real surface finishes, and see how cleanly it sits on your wall or rooftop tank.</p>
+
+          <div class="demo-label">Edition</div>
+          <div class="demo-pills" id="demo-edition-pills">
+            <button class="pill active" onclick="setDemoEdition('aquacontrol-home', 'AquaControl Home', this)">Home</button>
+            <button class="pill" onclick="setDemoEdition('aquacontrol-villa', 'AquaControl Villa', this)">Villa</button>
+            <button class="pill" onclick="setDemoEdition('aquacontrol-estate', 'AquaControl Estate', this)">Estate</button>
+            <button class="pill" onclick="setDemoEdition('aquacontrol-care-kit', 'Care Kit', this)">Care Kit</button>
+          </div>
+
+          <div class="demo-label">Surface Finish</div>
+          <div class="demo-pills" id="demo-finish-pills">
+            <button class="pill active" onclick="setDemoFinish('Pearl White', this)">Pearl White</button>
+            <button class="pill" onclick="setDemoFinish('Mist Silver', this)">Mist Silver</button>
+            <button class="pill" onclick="setDemoFinish('Ocean Slate', this)">Ocean Slate</button>
+            <button class="pill" onclick="setDemoFinish('Brushed Champagne', this)">Champagne</button>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center">
+            <button class="btn btn-outline btn-sm" id="btn-demo-rot" onclick="toggleDemoRotate()">Pause rotation</button>
+            <button class="btn btn-outline btn-sm" id="btn-demo-halo" onclick="toggleDemoHalo()">Toggle status glow</button>
+            <a class="btn btn-dark btn-sm" id="demo-pdp-link" href="/products/aquacontrol-home">Open product page →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Spatial 3D Cutaway Band: How the Overhead Tank Controller Works -->
-  <section id="how" class="ocean-band">
+  <section id="how" class="ocean-band" data-section-id="how_it_works">
     <div class="ocean-grid">
       <div class="spatial-stage" data-reveal>
         <canvas id="spatial-tank-canvas" aria-label="Interactive 3D view of how AquaControl refills your overhead tank"></canvas>
@@ -164,7 +205,7 @@
   </section>
 
   <!-- Editorial Statement -->
-  <section class="statement" id="sec-statement">
+  <section class="statement" id="sec-statement" data-section-id="statement">
     <blockquote class="serif" id="statement-quote" data-reveal>
       “The finest home systems disappear into your routine. You simply turn on the tap — and water is always there.”
     </blockquote>
@@ -172,7 +213,7 @@
   </section>
 
   <!-- Order Tracking & Consultation -->
-  <section id="track">
+  <section id="track" data-section-id="track_concierge">
     <div class="wrap">
       <div class="service-grid" id="service-grid">
         <div class="service-block" id="sec-track-block" data-reveal>
@@ -207,7 +248,7 @@
   </section>
 
   <!-- Quiet Newsletter Strip -->
-  <div class="nl-band" id="sec-newsletter">
+  <div class="nl-band" id="sec-newsletter" data-section-id="newsletter">
     <div class="nl-inner">
       <div>
         <h3>Stay in the loop</h3>
@@ -219,9 +260,10 @@
       </form>
     </div>
   </div>
+  </div><!-- /#cms-sections-root -->
 
   <!-- Architectural Multi-Column Footer -->
-  <footer class="site-footer">
+  <footer class="site-footer" id="site-footer">
     <div class="footer-grid">
       <div class="footer-brand-col">
         <a class="brand" href="#top">
@@ -329,6 +371,7 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="/product3d.js"></script>
   <script src="/scene3d.js"></script>
   <script src="/app.js"></script>
 </body>
