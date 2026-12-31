@@ -12,7 +12,7 @@
     {
       "binding": "STORE_DB",
       "database_name": "aquacontrol-store-db",
-      "database_id": "REPLACE_WITH_STORE_D1_DATABASE_ID"
+      "database_id": "550427a2-01ce-4774-9faf-d3ba55c0e54f"
     }
   ],
   "observability": {
