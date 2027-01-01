@@ -125,11 +125,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.4) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 19`).run();
+  // Keep only the current release (1.5.5) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 20`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.4', 'android', '1.5.4', 19, '1.5.4', 0, '3D water-theme UI redesign, floating pill navigation bar, permanent account deletion, profile details with old-to-new password change, and minimal login update checker.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.4/AquaControl-v1.5.4.apk', '642048764f9c1f5d112a7c94212e028a144524596c3767c5f87c7c8c14958295', 18881725, 1)`
+     VALUES ('rel-android-1.5.5', 'android', '1.5.5', 20, '1.5.5', 0, 'Flat clean home-automation UI (all unnecessary gradients removed) and smart-home water automation icons throughout the app.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.5/AquaControl-v1.5.5.apk', '9602720c7cbf01ca348e80e394839ecf11dc034d09b5309ef8fd8e501fe932c3', 18818193, 1)`
   ).run();
 
   schemaReady = true;
@@ -750,17 +750,17 @@ export default {
           return json({
             platform,
             currentVersion,
-            latestVersion: "1.5.4",
-            buildNumber: 19,
-            minSupportedVersion: "1.5.4",
+            latestVersion: "1.5.5",
+            buildNumber: 20,
+            minSupportedVersion: "1.5.5",
             updateAvailable: hasBuildParam
-              ? currentBuildRaw < 19
-              : compareSemver(currentVersion, "1.5.4") < 0,
+              ? currentBuildRaw < 20
+              : compareSemver(currentVersion, "1.5.5") < 0,
             mandatoryUpdate: false,
-            changelog: "3D water-theme UI redesign, floating pill navigation bar, permanent account deletion, profile details with old-to-new password change, and minimal login update checker.",
-            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.4/AquaControl-v1.5.4.apk",
-            sha256Checksum: "642048764f9c1f5d112a7c94212e028a144524596c3767c5f87c7c8c14958295",
-            sizeBytes: 18881725,
+            changelog: "Flat clean home-automation UI (all unnecessary gradients removed) and smart-home water automation icons throughout the app.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.5/AquaControl-v1.5.5.apk",
+            sha256Checksum: "9602720c7cbf01ca348e80e394839ecf11dc034d09b5309ef8fd8e501fe932c3",
+            sizeBytes: 18818193,
           });
         }
 

@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -8,8 +7,8 @@ import '../core/services/app_update_service.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
 
-/// Mandatory Email + Password & Google Sign-In screen styled in 3D oceanic glass.
-/// Includes a compact top-right App Update button (version & build check ONLY —
+/// Mandatory Email + Password & Google Sign-In screen in flat home-automation style.
+/// Includes a compact top-right App Update pill (version & build check ONLY —
 /// zero server URL dialog, zero external links, downloads only if a newer build exists).
 class LoginScreen extends StatefulWidget {
   final AquaController controller;
@@ -40,325 +39,249 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: AquaTheme.oceanBackdrop(),
-        child: Stack(
+      backgroundColor: AquaTheme.canvas,
+      body: SafeArea(
+        child: Column(
           children: [
-            // Layered 3D ambient caustic spheres
-            Positioned(
-              top: -110,
-              right: -70,
-              child: Container(
-                width: 300,
-                height: 300,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AquaTheme.water.withValues(alpha: 0.2),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -120,
-              left: -80,
-              child: Container(
-                width: 320,
-                height: 320,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AquaTheme.tealGlow.withValues(alpha: 0.12),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Column(
+            // Compact top-right Updates button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 18, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  // Top bar with compact App Update check button (replaces server URL button)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 18, 0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: _openUpdateSheet,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              color: AquaTheme.surfaceElevated.withValues(alpha: 0.72),
-                              border: Border.all(color: AquaTheme.borderStrong),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: _openUpdateSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: AquaTheme.surfaceSolid,
+                        border: Border.all(color: AquaTheme.borderStrong),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.system_update_alt_rounded, size: 15, color: AquaTheme.water),
+                          SizedBox(width: 6),
+                          Text(
+                            'Updates',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AquaTheme.textPrimary,
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.system_update_rounded, size: 15, color: AquaTheme.aquaBright),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Updates',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AquaTheme.textPrimary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Flat Smart-Home Water Icon Crest
+                        Center(
+                          child: Container(
+                            width: 78,
+                            height: 78,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AquaTheme.surfaceSolid,
+                              border: Border.all(color: AquaTheme.borderWater, width: 1.3),
+                            ),
+                            child: const Icon(
+                              Icons.water_damage_rounded,
+                              color: AquaTheme.water,
+                              size: 38,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'AquaControl',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: AquaTheme.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _register
+                              ? 'Create your home water automation account.'
+                              : 'Manage your smart home water system.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AquaTheme.textSecondary, fontSize: 13.5),
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Solid flat auth card
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: AquaTheme.glassCard(radius: 22),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_error != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: AquaTheme.danger.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AquaTheme.danger.withValues(alpha: 0.45),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _error!,
+                                    style: const TextStyle(
+                                      color: AquaTheme.danger,
+                                      fontSize: 12,
+                                      height: 1.35,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(height: 14),
                               ],
-                            ),
+                              if (_register) ...[
+                                TextField(
+                                  controller: _nameCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Full Name',
+                                    prefixIcon: Icon(Icons.person_outline_rounded),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              TextField(
+                                controller: _emailCtrl,
+                                keyboardType: TextInputType.emailAddress,
+                                decoration: const InputDecoration(
+                                  labelText: 'Email Address',
+                                  prefixIcon: Icon(Icons.alternate_email_rounded),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _passCtrl,
+                                obscureText: _obscure,
+                                decoration: InputDecoration(
+                                  labelText: 'Password (min 8 chars)',
+                                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      color: AquaTheme.textSecondary,
+                                      size: 19,
+                                    ),
+                                    onPressed: () => setState(() => _obscure = !_obscure),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AquaTheme.water,
+                                  foregroundColor: AquaTheme.canvasDeep,
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  shape: const StadiumBorder(),
+                                ),
+                                onPressed: _busy ? null : _submitEmail,
+                                child: Text(
+                                  _busy
+                                      ? 'Please wait…'
+                                      : _register
+                                          ? 'Create Account'
+                                          : 'Sign In',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14.5,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              TextButton(
+                                onPressed: () => setState(() {
+                                  _register = !_register;
+                                  _error = null;
+                                }),
+                                child: Text(
+                                  _register
+                                      ? 'Already have an account? Sign in'
+                                      : 'New here? Create an account',
+                                  style: const TextStyle(color: AquaTheme.water),
+                                ),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 4),
+                                child: Row(
+                                  children: [
+                                    Expanded(child: Divider(color: AquaTheme.border)),
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 10),
+                                      child: Text(
+                                        'OR',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          letterSpacing: 1.5,
+                                          color: AquaTheme.textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(child: Divider(color: AquaTheme.border)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: AquaTheme.canvasDeep,
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
+                                  side: const BorderSide(color: AquaTheme.borderStrong),
+                                  shape: const StadiumBorder(),
+                                ),
+                                icon: const Icon(
+                                  Icons.g_mobiledata_rounded,
+                                  size: 24,
+                                  color: AquaTheme.textPrimary,
+                                ),
+                                label: const Text(
+                                  'Continue with Google',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                onPressed: _busy ? null : _signInWithGoogle,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          'v${AppConfig.appVersion} (${AppConfig.appBuildNumber})',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            color: AquaTheme.textMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Expanded(
-                    child: Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // 3D Sculpted Water Drop Emblem
-                              Center(
-                                child: Container(
-                                  width: 88,
-                                  height: 88,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: const LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [Color(0xFF1A4B72), Color(0xFF061A2B)],
-                                    ),
-                                    border: Border.all(color: AquaTheme.borderWater, width: 1.4),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AquaTheme.water.withValues(alpha: 0.34),
-                                        blurRadius: 34,
-                                        spreadRadius: -4,
-                                        offset: const Offset(0, 10),
-                                      ),
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.48),
-                                        blurRadius: 22,
-                                        offset: const Offset(0, 14),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Icon(
-                                    Icons.water_drop_rounded,
-                                    color: AquaTheme.aquaBright,
-                                    size: 40,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              const Text(
-                                'AquaControl',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.6,
-                                  color: AquaTheme.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _register
-                                    ? 'Create your smart water tank account.'
-                                    : 'Precision water monitoring at your fingertips.',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: AquaTheme.textSecondary, fontSize: 13.5),
-                              ),
-                              const SizedBox(height: 26),
-
-                              // Frosted 3D Glass Auth Card
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(26),
-                                child: BackdropFilter(
-                                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(20),
-                                    decoration: AquaTheme.glassCard(radius: 26, highlighted: true),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        if (_error != null) ...[
-                                          Container(
-                                            padding: const EdgeInsets.all(12),
-                                            decoration: BoxDecoration(
-                                              color: AquaTheme.danger.withValues(alpha: 0.14),
-                                              borderRadius: BorderRadius.circular(14),
-                                              border: Border.all(
-                                                color: AquaTheme.danger.withValues(alpha: 0.45),
-                                              ),
-                                            ),
-                                            child: Text(
-                                              _error!,
-                                              style: const TextStyle(
-                                                color: AquaTheme.danger,
-                                                fontSize: 12,
-                                                height: 1.35,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 14),
-                                        ],
-                                        if (_register) ...[
-                                          TextField(
-                                            controller: _nameCtrl,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Full Name',
-                                              prefixIcon: Icon(Icons.person_outline_rounded),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                        ],
-                                        TextField(
-                                          controller: _emailCtrl,
-                                          keyboardType: TextInputType.emailAddress,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Email Address',
-                                            prefixIcon: Icon(Icons.email_outlined),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextField(
-                                          controller: _passCtrl,
-                                          obscureText: _obscure,
-                                          decoration: InputDecoration(
-                                            labelText: 'Password (min 8 chars)',
-                                            prefixIcon: const Icon(Icons.lock_outline_rounded),
-                                            suffixIcon: IconButton(
-                                              icon: Icon(
-                                                _obscure
-                                                    ? Icons.visibility_outlined
-                                                    : Icons.visibility_off_outlined,
-                                                color: AquaTheme.textSecondary,
-                                                size: 19,
-                                              ),
-                                              onPressed: () => setState(() => _obscure = !_obscure),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 20),
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(999),
-                                            gradient: const LinearGradient(
-                                              colors: [AquaTheme.water, AquaTheme.waterDeep],
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: AquaTheme.water.withValues(alpha: 0.36),
-                                                blurRadius: 18,
-                                                offset: const Offset(0, 8),
-                                              ),
-                                            ],
-                                          ),
-                                          child: ElevatedButton(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: Colors.transparent,
-                                              shadowColor: Colors.transparent,
-                                              foregroundColor: AquaTheme.canvasDeep,
-                                              padding: const EdgeInsets.symmetric(vertical: 15),
-                                              shape: const StadiumBorder(),
-                                            ),
-                                            onPressed: _busy ? null : _submitEmail,
-                                            child: Text(
-                                              _busy
-                                                  ? 'Please wait…'
-                                                  : _register
-                                                      ? 'Create Account'
-                                                      : 'Sign In',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 14.5,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextButton(
-                                          onPressed: () => setState(() {
-                                            _register = !_register;
-                                            _error = null;
-                                          }),
-                                          child: Text(
-                                            _register
-                                                ? 'Already have an account? Sign in'
-                                                : 'New here? Create an account',
-                                            style: const TextStyle(color: AquaTheme.aquaBright),
-                                          ),
-                                        ),
-                                        const Padding(
-                                          padding: EdgeInsets.symmetric(vertical: 4),
-                                          child: Row(
-                                            children: [
-                                              Expanded(child: Divider(color: AquaTheme.border)),
-                                              Padding(
-                                                padding: EdgeInsets.symmetric(horizontal: 10),
-                                                child: Text(
-                                                  'OR',
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    letterSpacing: 1.5,
-                                                    color: AquaTheme.textMuted,
-                                                  ),
-                                                ),
-                                              ),
-                                              Expanded(child: Divider(color: AquaTheme.border)),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        OutlinedButton.icon(
-                                          style: OutlinedButton.styleFrom(
-                                            backgroundColor: Colors.white.withValues(alpha: 0.04),
-                                            padding: const EdgeInsets.symmetric(vertical: 13),
-                                            side: const BorderSide(color: AquaTheme.borderStrong),
-                                            shape: const StadiumBorder(),
-                                          ),
-                                          icon: const Icon(Icons.g_mobiledata_rounded, size: 24, color: AquaTheme.textPrimary),
-                                          label: const Text(
-                                            'Continue with Google',
-                                            style: TextStyle(fontWeight: FontWeight.w600),
-                                          ),
-                                          onPressed: _busy ? null : _signInWithGoogle,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              Text(
-                                'v${AppConfig.appVersion} (${AppConfig.appBuildNumber})',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 11,
-                                  color: AquaTheme.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -509,12 +432,12 @@ class _LoginUpdateDialogState extends State<_LoginUpdateDialog> {
     return AlertDialog(
       backgroundColor: AquaTheme.surfaceSolid,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         side: const BorderSide(color: AquaTheme.borderStrong),
       ),
       title: const Row(
         children: [
-          Icon(Icons.system_update_rounded, color: AquaTheme.water),
+          Icon(Icons.system_update_alt_rounded, color: AquaTheme.water),
           SizedBox(width: 10),
           Text('App Update', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ],

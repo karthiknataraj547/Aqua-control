@@ -30,11 +30,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
             const Text('Devices', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AquaTheme.amber,
+                backgroundColor: AquaTheme.water,
                 foregroundColor: AquaTheme.canvasDeep,
                 shape: const StadiumBorder(),
               ),
-              icon: const Icon(Icons.add, size: 18),
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
               label: const Text('Add'),
               onPressed: () => Navigator.push(
                 context,
@@ -81,9 +81,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
               Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: (d.mainOnline ? AquaTheme.ok : AquaTheme.danger).withValues(alpha: 0.15),
+                    backgroundColor: (d.mainOnline ? AquaTheme.ok : AquaTheme.danger).withValues(alpha: 0.14),
                     child: Icon(
-                      Icons.memory_rounded,
+                      d.mainOnline ? Icons.sensors_rounded : Icons.sensors_off_rounded,
                       color: d.mainOnline ? AquaTheme.ok : AquaTheme.danger,
                     ),
                   ),

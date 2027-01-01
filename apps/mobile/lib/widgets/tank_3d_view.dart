@@ -2,11 +2,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme/aqua_theme.dart';
 
-/// Spatial 3D-perspective overhead water tank visualization.
-/// - Real-time animated water column, meniscus wave & rising fill bubbles
-/// - Multi-layer glass refraction & specular highlights
-/// - Interactive horizontal drag-to-tilt parallax
-/// - Disconnected sensor warning when subnode readings stop arriving
+/// Clean 3D-perspective overhead water tank visualization.
+/// Flat solid home-automation housing (no unnecessary gradients or glow blobs),
+/// crisp live water level animation, rising fill bubbles, and drag-to-tilt parallax.
 class Tank3DView extends StatefulWidget {
   final double levelPct;
   final double volumeLiters;
@@ -52,10 +50,6 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final activeGlow = widget.sensorConnected
-        ? (widget.levelPct < 20 ? AquaTheme.danger : AquaTheme.water)
-        : AquaTheme.danger;
-
     return GestureDetector(
       onHorizontalDragUpdate: (d) {
         setState(() {
@@ -63,79 +57,22 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
         });
       },
       child: Container(
-        height: 316,
+        height: 308,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0E314E),
-              Color(0xFF071B2D),
-              Color(0xFF030D17),
-            ],
-          ),
+          color: AquaTheme.surfaceSolid,
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: widget.sensorConnected
                 ? AquaTheme.borderStrong
-                : AquaTheme.danger.withValues(alpha: 0.55),
-            width: 1.2,
+                : AquaTheme.danger.withValues(alpha: 0.6),
+            width: 1.0,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.44),
-              blurRadius: 30,
-              offset: const Offset(0, 16),
-            ),
-            BoxShadow(
-              color: activeGlow.withValues(alpha: widget.pumpRunning ? 0.22 : 0.12),
-              blurRadius: 36,
-              spreadRadius: -8,
-              offset: const Offset(0, 8),
-            ),
-          ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
           child: Stack(
             children: [
-              // Atmospheric caustic light bloom
-              Positioned(
-                top: -55,
-                right: -45,
-                child: Container(
-                  width: 220,
-                  height: 220,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        activeGlow.withValues(alpha: widget.pumpRunning ? 0.26 : 0.12),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: -60,
-                left: -30,
-                child: Container(
-                  width: 200,
-                  height: 200,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AquaTheme.tealGlow.withValues(alpha: 0.12),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // 3D Glass Tank Canvas
+              // Clean 3D Tank Canvas
               AnimatedBuilder(
                 animation: _waveCtrl,
                 builder: (_, __) => CustomPaint(
@@ -153,9 +90,9 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
 
               // Header overlay
               Positioned(
-                top: 18,
-                left: 20,
-                right: 20,
+                top: 16,
+                left: 18,
+                right: 18,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -165,7 +102,7 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
                         Text(
                           widget.tankName,
                           style: const TextStyle(
-                            fontSize: 15.5,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: AquaTheme.textPrimary,
                           ),
@@ -176,37 +113,41 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontFamily: 'monospace',
-                            color: AquaTheme.aquaBright,
+                            color: AquaTheme.textSecondary,
                           ),
                         ),
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: (widget.pumpRunning ? AquaTheme.water : const Color(0xFF0A2439))
-                            .withValues(alpha: widget.pumpRunning ? 0.24 : 0.78),
+                        color: widget.pumpRunning
+                            ? AquaTheme.water.withValues(alpha: 0.16)
+                            : AquaTheme.surfaceElevated,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: widget.pumpRunning ? AquaTheme.water : AquaTheme.borderStrong,
+                          color: widget.pumpRunning
+                              ? AquaTheme.water
+                              : AquaTheme.borderStrong,
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: widget.pumpRunning
-                                  ? AquaTheme.aquaBright
-                                  : widget.draining
-                                      ? AquaTheme.warn
-                                      : AquaTheme.textMuted,
-                            ),
+                          Icon(
+                            widget.pumpRunning
+                                ? Icons.sync_rounded
+                                : widget.draining
+                                    ? Icons.south_east_rounded
+                                    : Icons.pause_circle_outline_rounded,
+                            size: 13,
+                            color: widget.pumpRunning
+                                ? AquaTheme.water
+                                : widget.draining
+                                    ? AquaTheme.warn
+                                    : AquaTheme.textMuted,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 5),
                           Text(
                             widget.pumpRunning
                                 ? 'FILLING'
@@ -216,9 +157,9 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
+                              letterSpacing: 1.1,
                               color: widget.pumpRunning
-                                  ? AquaTheme.aquaBright
+                                  ? AquaTheme.water
                                   : AquaTheme.textSecondary,
                             ),
                           ),
@@ -238,36 +179,41 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
                     Text(
                       widget.sensorConnected ? '${widget.levelPct.round()}%' : '--%',
                       style: const TextStyle(
-                        fontSize: 52,
+                        fontSize: 50,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -1.5,
+                        letterSpacing: -1.4,
                         color: AquaTheme.textPrimary,
-                        shadows: [
-                          Shadow(color: Color(0xCC020C16), blurRadius: 20),
-                        ],
                       ),
                     ),
                     Text(
-                      widget.sensorConnected ? 'LIVE WATER LEVEL' : 'SENSOR OFFLINE',
+                      widget.sensorConnected ? 'WATER LEVEL' : 'SENSOR OFFLINE',
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 2.2,
-                        color: widget.sensorConnected ? AquaTheme.aquaBright : AquaTheme.danger,
+                        letterSpacing: 2.0,
+                        color: widget.sensorConnected
+                            ? AquaTheme.aquaBright
+                            : AquaTheme.danger,
                       ),
                     ),
                   ],
                 ),
               ),
 
-              // Subtle interactive drag hint
               if (widget.sensorConnected)
                 const Positioned(
                   bottom: 14,
                   right: 18,
-                  child: Text(
-                    'Drag to tilt 3D',
-                    style: TextStyle(fontSize: 10, color: AquaTheme.textMuted),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.threesixty_rounded, size: 13, color: AquaTheme.textMuted),
+                      SizedBox(width: 4),
+                      Text(
+                        'Tilt',
+                        style: TextStyle(fontSize: 10.5, color: AquaTheme.textMuted),
+                      ),
+                    ],
                   ),
                 ),
 
@@ -279,14 +225,14 @@ class _Tank3DViewState extends State<Tank3DView> with SingleTickerProviderStateM
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: AquaTheme.danger.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(14),
+                      color: AquaTheme.danger.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AquaTheme.danger.withValues(alpha: 0.5)),
                     ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: AquaTheme.danger, size: 16),
+                        Icon(Icons.sensors_off_rounded, color: AquaTheme.danger, size: 16),
                         SizedBox(width: 8),
                         Text(
                           'Sensor disconnected — auto start blocked',
@@ -327,31 +273,24 @@ class _Tank3DPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width * 0.5 + yaw * 42;
-    const tankW = 162.0;
-    const tankH = 160.0;
+    final cx = size.width * 0.5 + yaw * 40;
+    const tankW = 158.0;
+    const tankH = 156.0;
     const topY = 82.0;
     const bottomY = topY + tankH;
     const rx = tankW / 2;
-    const ry = 22.0;
+    const ry = 20.0;
 
-    // Under-tank caustic shadow disc for real 3D floating depth
-    final baseGlowRect = Rect.fromCenter(center: Offset(cx, bottomY + 12), width: tankW * 1.28, height: 34);
+    // Flat base shadow oval
     canvas.drawOval(
-      baseGlowRect,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            (sensorConnected ? AquaTheme.water : AquaTheme.danger).withValues(alpha: 0.28),
-            Colors.transparent,
-          ],
-        ).createShader(baseGlowRect),
+      Rect.fromCenter(center: Offset(cx, bottomY + 10), width: tankW * 1.12, height: 22),
+      Paint()..color = const Color(0xFF070D12),
     );
 
     // Inlet pipe from pump on left side
     final pipePaint = Paint()
-      ..color = pumpRunning ? AquaTheme.water : const Color(0xFF1F405B)
-      ..strokeWidth = 6.5
+      ..color = pumpRunning ? AquaTheme.water : const Color(0xFF223647)
+      ..strokeWidth = 6
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     final inletPath = Path()
@@ -363,54 +302,41 @@ class _Tank3DPainter extends CustomPainter {
     // Animated water pulses flowing upward into tank
     if (pumpRunning) {
       final dotPaint = Paint()..color = const Color(0xFFE0F2FE);
-      for (int i = 0; i < 5; i++) {
-        final t = ((phase / (2 * math.pi)) + i * 0.2) % 1.0;
+      for (int i = 0; i < 4; i++) {
+        final t = ((phase / (2 * math.pi)) + i * 0.25) % 1.0;
         final dy = (bottomY - 10) - t * (tankH - 24);
-        canvas.drawCircle(Offset(26, dy), 2.6, dotPaint);
+        canvas.drawCircle(Offset(26, dy), 2.5, dotPaint);
       }
     }
 
     // Outlet pipe on right side
     final outPaint = Paint()
-      ..color = draining ? AquaTheme.warn : const Color(0xFF1F405B)
-      ..strokeWidth = 5.5
+      ..color = draining ? AquaTheme.warn : const Color(0xFF223647)
+      ..strokeWidth = 5
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     canvas.drawLine(Offset(cx + rx - 2, bottomY - 18), Offset(size.width - 26, bottomY - 18), outPaint);
 
-    // Back translucent glass cylinder body
-    final shellRect = Rect.fromLTWH(cx - rx, topY, tankW, tankH);
+    // Solid translucent tank cylinder body
     final bodyPath = Path()
       ..moveTo(cx - rx, topY)
       ..lineTo(cx - rx, bottomY)
       ..arcTo(Rect.fromCenter(center: Offset(cx, bottomY), width: tankW, height: ry * 2), math.pi, -math.pi, false)
       ..lineTo(cx + rx, topY)
       ..close();
-    canvas.drawPath(
-      bodyPath,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [
-            Colors.white.withValues(alpha: 0.14),
-            AquaTheme.aquaBright.withValues(alpha: 0.04),
-            Colors.white.withValues(alpha: 0.16),
-          ],
-        ).createShader(shellRect),
-    );
+    canvas.drawPath(bodyPath, Paint()..color = const Color(0xFF0C151D));
 
-    // Dynamic animated water column
+    // Clean solid translucent water column
     if (sensorConnected && levelPct > 0.5) {
       final waterH = (levelPct / 100.0) * (tankH - 10);
       final surfaceY = bottomY - waterH;
       final isLow = levelPct < 20;
-      final topCol = isLow ? AquaTheme.danger : const Color(0xFF38BDF8);
-      final midCol = isLow ? const Color(0xFFDC2626) : const Color(0xFF0284C7);
-      final botCol = isLow ? const Color(0xFF7F1D1D) : const Color(0xFF063759);
+      final waterCol = isLow ? const Color(0xCCDC2626) : const Color(0xCC0284C7);
+      final topCol = isLow ? const Color(0xFFF87171) : const Color(0xFF38BDF8);
 
       final waterPath = Path()..moveTo(cx - rx + 2, surfaceY);
-      for (double x = -rx + 2; x <= rx - 2; x += 3) {
-        final wave = math.sin((x / 23.0) + phase) * (pumpRunning ? 4.4 : 2.1) +
-            math.cos((x / 17.0) - phase * 0.7) * 1.1;
+      for (double x = -rx + 2; x <= rx - 2; x += 4) {
+        final wave = math.sin((x / 24.0) + phase) * (pumpRunning ? 3.8 : 1.8);
         waterPath.lineTo(cx + x, surfaceY + wave);
       }
       waterPath
@@ -418,69 +344,36 @@ class _Tank3DPainter extends CustomPainter {
         ..arcTo(Rect.fromCenter(center: Offset(cx, bottomY), width: tankW - 4, height: ry * 1.9), 0, math.pi, false)
         ..close();
 
-      canvas.drawPath(
-        waterPath,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              topCol.withValues(alpha: 0.78),
-              midCol.withValues(alpha: 0.88),
-              botCol.withValues(alpha: 0.96),
-            ],
-          ).createShader(shellRect),
-      );
+      canvas.drawPath(waterPath, Paint()..color = waterCol);
 
-      // Animated rising micro-bubbles inside the water when refilling
-      final bubblePaint = Paint()..color = Colors.white.withValues(alpha: pumpRunning ? 0.45 : 0.16);
-      for (int i = 0; i < (pumpRunning ? 10 : 4); i++) {
-        final progress = ((phase / (2 * math.pi)) + i * 0.17) % 1.0;
-        final bx = cx + math.sin(i * 2.1 + phase * 0.4) * (rx * 0.62);
-        final by = bottomY - 8 - progress * (waterH - 12);
-        if (by > surfaceY + 4 && by < bottomY - 2) {
-          canvas.drawCircle(Offset(bx, by), 1.6 + (i % 3) * 0.7, bubblePaint);
+      // Subtle rising bubbles while filling
+      if (pumpRunning) {
+        final bubblePaint = Paint()..color = Colors.white.withValues(alpha: 0.35);
+        for (int i = 0; i < 8; i++) {
+          final progress = ((phase / (2 * math.pi)) + i * 0.19) % 1.0;
+          final bx = cx + math.sin(i * 2.1 + phase * 0.35) * (rx * 0.6);
+          final by = bottomY - 8 - progress * (waterH - 12);
+          if (by > surfaceY + 4 && by < bottomY - 2) {
+            canvas.drawCircle(Offset(bx, by), 1.8 + (i % 2) * 0.7, bubblePaint);
+          }
         }
       }
 
-      // Luminous elliptical meniscus surface
-      final menRect = Rect.fromCenter(center: Offset(cx, surfaceY), width: tankW - 4, height: ry * 1.55);
+      // Clean top meniscus ellipse
+      final menRect = Rect.fromCenter(center: Offset(cx, surfaceY), width: tankW - 4, height: ry * 1.45);
+      canvas.drawOval(menRect, Paint()..color = topCol.withValues(alpha: 0.55));
       canvas.drawOval(
         menRect,
         Paint()
-          ..shader = RadialGradient(
-            colors: [
-              Colors.white.withValues(alpha: 0.55),
-              topCol.withValues(alpha: 0.38),
-            ],
-          ).createShader(menRect),
-      );
-      canvas.drawOval(
-        menRect,
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.42)
+          ..color = Colors.white.withValues(alpha: 0.35)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0,
       );
     }
 
-    // Vertical specular glass reflection streaks
-    final specPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Colors.white.withValues(alpha: 0.28),
-          Colors.white.withValues(alpha: 0.03),
-        ],
-      ).createShader(shellRect)
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(cx - rx + 16, topY + 18), Offset(cx - rx + 16, bottomY - 12), specPaint);
-
-    // Metallic rim ellipses
+    // Crisp rim outline
     final rimPaint = Paint()
-      ..color = AquaTheme.aquaBright.withValues(alpha: 0.36)
+      ..color = const Color(0xFF3A566D)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
     canvas.drawOval(Rect.fromCenter(center: Offset(cx, topY), width: tankW, height: ry * 2), rimPaint);
@@ -488,36 +381,36 @@ class _Tank3DPainter extends CustomPainter {
     canvas.drawLine(Offset(cx - rx, topY), Offset(cx - rx, bottomY), rimPaint);
     canvas.drawLine(Offset(cx + rx, topY), Offset(cx + rx, bottomY), rimPaint);
 
-    // Subtle measurement tick rings (25%, 50%, 75%)
+    // Measurement ticks (25%, 50%, 75%)
     final tickPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.14)
-      ..strokeWidth = 1;
+      ..color = const Color(0xFF3E596E)
+      ..strokeWidth = 1.1;
     for (final f in [0.25, 0.5, 0.75]) {
       final y = bottomY - (tankH - 10) * f;
-      canvas.drawLine(Offset(cx + rx - 14, y), Offset(cx + rx - 2, y), tickPaint);
+      canvas.drawLine(Offset(cx + rx - 12, y), Offset(cx + rx - 2, y), tickPaint);
     }
 
-    // Smart top cap disc centered on tank lid
+    // Top sensor cap
     final capCenter = Offset(cx, topY - 4);
     canvas.drawOval(
-      Rect.fromCenter(center: capCenter, width: 34, height: 11),
-      Paint()..color = const Color(0xFFE2F1FC),
+      Rect.fromCenter(center: capCenter, width: 32, height: 10),
+      Paint()..color = const Color(0xFFDCE7F0),
     );
     canvas.drawCircle(
       capCenter.translate(0, -1),
-      3.4,
+      3.2,
       Paint()..color = sensorConnected ? AquaTheme.water : AquaTheme.danger,
     );
 
-    // Pump node indicator at bottom-left inlet
+    // Solid pump node badge
     canvas.drawCircle(
       const Offset(26, bottomY - 10),
-      11,
-      Paint()..color = pumpRunning ? AquaTheme.water : const Color(0xFF0E2A42),
+      10,
+      Paint()..color = pumpRunning ? AquaTheme.water : AquaTheme.surfaceElevated,
     );
     canvas.drawCircle(
       const Offset(26, bottomY - 10),
-      11,
+      10,
       Paint()
         ..color = pumpRunning ? AquaTheme.aquaBright : AquaTheme.borderStrong
         ..style = PaintingStyle.stroke

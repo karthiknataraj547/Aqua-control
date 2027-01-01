@@ -86,18 +86,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             height: 48,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [AquaTheme.water, AquaTheme.waterDeep],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AquaTheme.water.withValues(alpha: 0.3),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+                              color: AquaTheme.surfaceElevated,
+                              border: Border.all(color: AquaTheme.water, width: 1.4),
                             ),
                             child: Center(
                               child: Text(
@@ -105,7 +95,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 style: const TextStyle(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w800,
-                                  color: AquaTheme.canvasDeep,
+                                  color: AquaTheme.water,
                                 ),
                               ),
                             ),

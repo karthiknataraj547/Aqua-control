@@ -76,16 +76,16 @@ class _TelemetryScreenState extends State<TelemetryScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        _chartCard('Water Level (%)', AquaTheme.water, (p) => p.levelPct),
+        _chartCard('Water Level (%)', Icons.waves_rounded, AquaTheme.water, (p) => p.levelPct),
         const SizedBox(height: 14),
-        _chartCard('TDS Quality (ppm)', AquaTheme.ok, (p) => p.tdsPpm),
+        _chartCard('Water Quality (TDS ppm)', Icons.water_drop_outlined, AquaTheme.tealGlow, (p) => p.tdsPpm),
         const SizedBox(height: 14),
-        _chartCard('Water Consumption (L)', AquaTheme.amber, (p) => p.consumptionL),
+        _chartCard('Water Consumption (L)', Icons.speed_rounded, AquaTheme.aquaBright, (p) => p.consumptionL),
       ],
     );
   }
 
-  Widget _chartCard(String title, Color color, double Function(TelemetryPoint) pick) {
+  Widget _chartCard(String title, IconData icon, Color color, double Function(TelemetryPoint) pick) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -96,7 +96,13 @@ class _TelemetryScreenState extends State<TelemetryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          Row(
+            children: [
+              Icon(icon, size: 17, color: color),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            ],
+          ),
           const SizedBox(height: 14),
           SizedBox(
             height: 140,

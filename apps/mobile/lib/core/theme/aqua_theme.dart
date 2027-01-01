@@ -1,30 +1,28 @@
 import 'package:flutter/material.dart';
 
-/// Spatial 3D Water-Theme design system for AquaControl:
-/// - Deep oceanic canvas with layered luminous radial depth
-/// - Frosted translucent water-glass surfaces with top-left specular borders
-/// - Crystalline aqua & cyan action hierarchy, emerald health, coral safety alerts
+/// Clean Home-Automation Water Control design system.
+/// Flat solid architectural surfaces, crisp hairline borders, zero unnecessary gradients.
 class AquaTheme {
-  // Core Oceanic Palette
-  static const Color canvas = Color(0xFF04101A);
-  static const Color canvasDeep = Color(0xFF020911);
-  static const Color canvasMid = Color(0xFF071A2B);
-  static const Color surface = Color(0xCC0C2235);
-  static const Color surfaceSolid = Color(0xFF0B2032);
-  static const Color surfaceElevated = Color(0xFF12304A);
+  // Core Solid Palette
+  static const Color canvas = Color(0xFF0B1218);
+  static const Color canvasDeep = Color(0xFF070D12);
+  static const Color canvasMid = Color(0xFF0F1922);
+  static const Color surface = Color(0xFF121D26);
+  static const Color surfaceSolid = Color(0xFF121D26);
+  static const Color surfaceElevated = Color(0xFF1A2A36);
 
-  // Specular Glass Borders
-  static const Color border = Color(0x1EBAE6FD);
-  static const Color borderStrong = Color(0x387DD3FC);
-  static const Color borderWater = Color(0x6638BDF8);
-  static const Color borderAmber = Color(0x6638BDF8);
+  // Hairline Borders
+  static const Color border = Color(0xFF223342);
+  static const Color borderStrong = Color(0xFF2F475C);
+  static const Color borderWater = Color(0xFF38BDF8);
+  static const Color borderAmber = Color(0xFF38BDF8);
 
   // Water & Semantic Accents
   static const Color water = Color(0xFF38BDF8);
   static const Color waterDeep = Color(0xFF0284C7);
   static const Color aquaBright = Color(0xFF7DD3FC);
   static const Color tealGlow = Color(0xFF2DD4BF);
-  static const Color amber = Color(0xFF38BDF8); // Unified primary accent across sibling screens
+  static const Color amber = Color(0xFF38BDF8);
   static const Color amberBright = Color(0xFFBAE6FD);
   static const Color amberDeep = Color(0xFF0369A1);
   static const Color warn = Color(0xFFFBBF24);
@@ -32,58 +30,28 @@ class AquaTheme {
   static const Color danger = Color(0xFFF87171);
 
   // Typography
-  static const Color textPrimary = Color(0xFFF1F7FC);
-  static const Color textSecondary = Color(0xFF96B1C7);
-  static const Color textMuted = Color(0xFF5D7A92);
+  static const Color textPrimary = Color(0xFFF1F5F9);
+  static const Color textSecondary = Color(0xFF94A8B8);
+  static const Color textMuted = Color(0xFF607688);
 
-  /// Layered 3D ocean backdrop used behind primary screens.
+  /// Solid flat canvas backdrop (no gradient).
   static BoxDecoration oceanBackdrop() {
-    return const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFF061B2E),
-          Color(0xFF04121E),
-          Color(0xFF020911),
-        ],
-      ),
-    );
+    return const BoxDecoration(color: canvas);
   }
 
-  /// Frosted 3D glass card with subtle top-lit gradient and soft depth shadow.
+  /// Crisp flat home-automation card (solid surface + hairline border, no gradients).
   static BoxDecoration glassCard({
-    double radius = 22,
+    double radius = 20,
     Color? borderColor,
     bool highlighted = false,
   }) {
     return BoxDecoration(
+      color: highlighted ? surfaceElevated : surfaceSolid,
       borderRadius: BorderRadius.circular(radius),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: highlighted
-            ? const [Color(0xE6143A59), Color(0xCC0A2236)]
-            : const [Color(0xD90E2940), Color(0xCC081A2A)],
-      ),
       border: Border.all(
         color: borderColor ?? (highlighted ? borderWater : border),
-        width: highlighted ? 1.2 : 1.0,
+        width: 1.0,
       ),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.36),
-          blurRadius: 24,
-          offset: const Offset(0, 12),
-        ),
-        if (highlighted)
-          BoxShadow(
-            color: water.withValues(alpha: 0.14),
-            blurRadius: 28,
-            spreadRadius: -4,
-            offset: const Offset(0, 6),
-          ),
-      ],
     );
   }
 
@@ -104,7 +72,7 @@ class AquaTheme {
         color: surfaceSolid,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: border),
         ),
       ),
@@ -145,20 +113,20 @@ class AquaTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0x99051624),
+        fillColor: canvasDeep,
         labelStyle: const TextStyle(color: textSecondary, fontSize: 13),
         prefixIconColor: aquaBright,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: water, width: 1.4),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: water, width: 1.3),
         ),
       ),
     );

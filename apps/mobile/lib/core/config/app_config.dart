@@ -9,8 +9,8 @@ class AppConfig {
     'WS_URL',
     defaultValue: 'wss://aqua-control.karthiknataraj547.workers.dev/ws',
   );
-  static const String appVersion = '1.5.4';
-  static const int appBuildNumber = 19;
+  static const String appVersion = '1.5.5';
+  static const int appBuildNumber = 20;
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
     defaultValue:
