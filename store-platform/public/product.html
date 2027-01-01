@@ -35,6 +35,14 @@
       position: absolute; bottom: 20px; right: 18px; font-size: 11px; color: var(--ink-3);
       background: rgba(255,255,255,0.85); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
     }
+    .thumb-strip { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .thumb-btn {
+      width: 68px; height: 68px; padding: 0; border-radius: 10px; overflow: hidden;
+      border: 2px solid transparent; cursor: pointer; background: var(--paper);
+    }
+    .thumb-btn.active { border-color: var(--ink); }
+    .thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .custom-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
     .pdp-info { position: sticky; top: 92px; }
     .pdp-info h1 { font-size: clamp(34px, 3.6vw, 48px); line-height: 1.02; margin-bottom: 10px; }
     .pdp-sub { font-size: 15.5px; color: var(--ink-2); margin-bottom: 18px; }
@@ -181,6 +189,77 @@
       },
     };
 
+    function renderPdpExtraSections(extra) {
+      const mount = document.getElementById("pdp-custom-sections");
+      if (!mount) return;
+      const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const btns = (arr, darkBg) =>
+        Array.isArray(arr) && arr.length
+          ? `<div class="cs-btns">${arr.map((b) => `<a href="${esc(b.href || "#")}" class="${b.style === "outline" ? (darkBg ? "btn btn-outline-light" : "btn btn-outline") : b.style === "light" ? "btn btn-light" : darkBg ? "btn btn-light" : "btn btn-dark"}"${String(b.href || "").startsWith("http") ? ' target="_blank" rel="noopener"' : ""}>${esc(b.label || "Learn more")}</a>`).join("")}</div>`
+          : "";
+      const sections = Array.isArray(extra?.sections) ? extra.sections : [];
+      mount.innerHTML = sections
+        .filter((sec) => sec.visible !== false)
+        .map((sec) => {
+          const theme = ["white", "paper", "ocean"].includes(sec.theme) ? sec.theme : "paper";
+          const dark = theme === "ocean" || sec.type === "callout_banner";
+          const ctr = sec.align === "center" ? " cs-center" : "";
+          if (sec.type === "image_text") {
+            return `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner"><div class="cs-split ${sec.imagePos === "right" ? "img-right" : ""}">
+              <div class="cs-media"><img src="${esc(sec.imageUrl || "/images/lifestyle-morning.jpg")}" alt="${esc(sec.heading || "")}" loading="lazy" /></div>
+              <div>${sec.kicker ? `<div class="kicker">${esc(sec.kicker)}</div>` : ""}<h2 class="cs-title serif">${esc(sec.heading || "")}</h2><p class="cs-body">${esc(sec.body || "")}</p>${btns(sec.buttons, dark)}</div>
+            </div></div></section>`;
+          }
+          if (sec.type === "feature_grid") {
+            return `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner${ctr}">${sec.kicker ? `<div class="kicker">${esc(sec.kicker)}</div>` : ""}<h2 class="cs-title serif">${esc(sec.heading || "")}</h2><div class="cs-fgrid cols-${["2","3","4"].includes(String(sec.cols)) ? sec.cols : "3"}">${(sec.items || []).map((it) => `<div class="cs-fcard"><strong>${esc(it.title)}</strong><p>${esc(it.desc)}</p></div>`).join("")}</div>${btns(sec.buttons, dark)}</div></section>`;
+          }
+          if (sec.type === "callout_banner") {
+            return `<section class="cs-banner"><div class="cs-banner-bg" style="background-image:url('${esc(sec.imageUrl || "/images/hero-home.jpg")}')"></div><div class="cs-banner-scrim" style="opacity:${sec.overlay ?? 0.55}"></div><div class="cs-inner${ctr}">${sec.kicker ? `<div class="kicker">${esc(sec.kicker)}</div>` : ""}<h2 class="cs-title serif">${esc(sec.heading || "")}</h2><p class="cs-body">${esc(sec.body || "")}</p>${btns(sec.buttons, true)}</div></section>`;
+          }
+          if (sec.type === "faq") {
+            return `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner cs-center">${sec.kicker ? `<div class="kicker">${esc(sec.kicker)}</div>` : ""}<h2 class="cs-title serif">${esc(sec.heading || "")}</h2><div class="cs-faq">${(sec.items || []).map((it) => `<details><summary>${esc(it.q)}</summary><p>${esc(it.a)}</p></details>`).join("")}</div></div></section>`;
+          }
+          if (sec.type === "testimonials") {
+            return `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner">${sec.kicker ? `<div class="kicker">${esc(sec.kicker)}</div>` : ""}<h2 class="cs-title serif">${esc(sec.heading || "")}</h2><div class="cs-quotes">${(sec.items || []).map((it) => `<div class="cs-qcard"><blockquote class="serif">“${esc(it.quote)}”</blockquote><cite>${esc(it.author)}${it.role ? ` · ${esc(it.role)}` : ""}</cite></div>`).join("")}</div></div></section>`;
+          }
+          if (sec.type === "button_strip") {
+            return `<section class="cs-sec cs-theme-${theme}" style="padding:40px 28px"><div class="cs-inner cs-center">${sec.heading ? `<div class="kicker">${esc(sec.heading)}</div>` : ""}${btns(sec.buttons, dark)}</div></section>`;
+          }
+          if (sec.type === "spacer") {
+            return `<div class="cs-spacer cs-theme-${theme}" style="height:${sec.height ?? 48}px">${sec.showLine ? `<div class="cs-spacer-line"></div>` : ""}</div>`;
+          }
+          return `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner${ctr}">${sec.kicker ? `<div class="kicker">${esc(sec.kicker)}</div>` : ""}<h2 class="cs-title serif">${esc(sec.heading || "")}</h2><p class="cs-body">${esc(sec.body || "")}</p>${btns(sec.buttons, dark)}</div></section>`;
+        })
+        .join("");
+    }
+
+    function renderThumbs(p) {
+      const strip = document.getElementById("pdp-thumbs");
+      if (!strip) return;
+      const imgs = [p.image_url, ...(Array.isArray(p.gallery) ? p.gallery : [])].filter(Boolean);
+      if (imgs.length <= 1) { strip.innerHTML = ""; return; }
+      strip.innerHTML = imgs
+        .map((url, idx) => `<button class="thumb-btn ${idx === 0 ? "active" : ""}" onclick="selectPhoto('${url}', this)"><img src="${url}" alt="${p.name}" /></button>`)
+        .join("");
+    }
+
+    function selectPhoto(url, btn) {
+      document.getElementById("pdp-img").src = url;
+      document.querySelectorAll(".thumb-btn").forEach((b) => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      setMode("photo");
+    }
+
+    function renderCustomLinks(links) {
+      const box = document.getElementById("pdp-custom-links");
+      if (!box) return;
+      const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      if (!Array.isArray(links) || !links.length) { box.innerHTML = ""; return; }
+      box.innerHTML = links
+        .map((l) => `<a href="${esc(l.href || "#")}" class="btn ${l.style === "dark" ? "btn-dark" : "btn-outline"} btn-sm"${String(l.href || "").startsWith("http") ? ' target="_blank" rel="noopener"' : ""}>${esc(l.label || "Open link")}</a>`)
+        .join("");
+    }
+
     async function load() {
       updateBagCount();
       const res = await fetch("/api/store/products");
@@ -212,6 +291,7 @@
               </div>
               <span class="viewer-hint" id="pdp-3d-hint">Drag 360° to inspect</span>
             </div>
+            <div class="thumb-strip" id="pdp-thumbs"></div>
           </div>
           <div class="pdp-info">
             <div class="kicker">${p.category}</div>
@@ -240,6 +320,7 @@
               </button>
             </div>
             <button class="btn btn-outline" style="width:100%" ${p.stock_qty <= 0 ? "disabled" : ""} onclick="addCurrent(true)">Buy it now</button>
+            <div class="custom-links" id="pdp-custom-links"></div>
 
             <div class="meta-table">
               <div class="meta-row"><span>Ideal fit</span><strong>${extra.fit}</strong></div>
@@ -254,7 +335,7 @@
         <div class="accordions">
           <details open>
             <summary>Key highlights</summary>
-            <ul>${(p.highlights || []).map((h) => `<li>${h}</li>`).join("")}</ul>
+            <ul id="pdp-highlights">${(p.highlights || []).map((h) => `<li>${h}</li>`).join("")}</ul>
           </details>
           <details>
             <summary>What's in the box</summary>
@@ -269,6 +350,8 @@
             <p>Every edition is backed by ${p.warranty_text || "comprehensive home warranty coverage"} and direct support from our Bengaluru customer care team.</p>
           </details>
         </div>
+
+        <div id="pdp-custom-sections" style="margin-top:40px"></div>
 
         <div class="related">
           <div class="kicker">Explore More</div>
@@ -294,8 +377,9 @@
         edition: p.slug,
         finish: selectedFinish,
       });
+      renderThumbs(p);
 
-      // Apply saved global Product Page layout settings from Store Admin
+      // Apply saved global Product Page layout + per-product links & custom sections
       try {
         const bs = await (await fetch("/api/store/bootstrap")).json();
         const s = bs.settings || {};
@@ -306,6 +390,12 @@
         if (acc && s.pdp_show_accordions === "0") acc.style.display = "none";
         const rel = document.querySelector(".related");
         if (rel && s.pdp_show_related === "0") rel.style.display = "none";
+        const extraRaw = s[`pdp_extra_${p.slug}`];
+        if (extraRaw) {
+          const pdpExtra = JSON.parse(extraRaw);
+          renderCustomLinks(pdpExtra.links || []);
+          renderPdpExtraSections(pdpExtra);
+        }
       } catch {}
     }
 
@@ -315,11 +405,29 @@
       const p = ev.data.product;
       const s = ev.data.settings || {};
       if (p) {
+        currentProduct = p;
         const set = (sel, txt) => { const el = document.querySelector(sel); if (el && txt !== undefined) el.textContent = txt; };
         set(".pdp-info h1", p.name);
         set(".pdp-sub", p.subtitle);
         set(".pdp-desc", p.description);
         set(".pdp-price", fmtInr(p.price_cents));
+        const img = document.getElementById("pdp-img");
+        if (img && p.image_url) img.src = p.image_url;
+        renderThumbs(p);
+        const hl = document.getElementById("pdp-highlights");
+        if (hl && Array.isArray(p.highlights)) hl.innerHTML = p.highlights.map((h) => `<li>${h}</li>`).join("");
+        const fp = document.querySelector(".finish-pills");
+        if (fp && Array.isArray(p.finishes)) {
+          fp.innerHTML = p.finishes.map((f) => `<button class="pill ${f === selectedFinish ? "active" : ""}" onclick="pickFinish('${f}', this)">${f}</button>`).join("");
+        }
+        const extraRaw = s[`pdp_extra_${p.slug}`];
+        if (extraRaw) {
+          try {
+            const pdpExtra = JSON.parse(extraRaw);
+            renderCustomLinks(pdpExtra.links || []);
+            renderPdpExtraSections(pdpExtra);
+          } catch {}
+        }
       }
       if (s.pdp_default_view === "photo" || s.pdp_default_view === "3d") setMode(s.pdp_default_view);
       const specs = document.querySelector(".meta-table");

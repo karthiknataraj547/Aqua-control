@@ -727,7 +727,23 @@
         html += fieldText("col_tab_edition", "Home & Villa tab", false, "Home & Villa");
         html += fieldText("col_tab_collection", "Estate tab", false, "Estate");
         html += fieldText("col_tab_accessory", "Care tab", false, "Care");
-        html += `<p style="font-size:12px;color:#6d7175;line-height:1.5;margin-top:8px">To edit individual products, select <strong>Product: ...</strong> from the top page dropdown.</p>`;
+        html += subHeading(`Products in Collection (${allProducts.length})`);
+        html += allProducts
+          .map(
+            (p) => `<div class="block-card" style="display:flex;align-items:center;gap:8px;padding:8px">
+              <img src="${esc(p.image_url)}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;flex-shrink:0" />
+              <div style="flex:1;min-width:0">
+                <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</div>
+                <div style="font-size:11px;color:#6d7175">₹${Math.round(Number(p.price_cents||0)/100).toLocaleString("en-IN")} · ${p.is_active ? "Visible" : "Hidden"}</div>
+              </div>
+              <button class="mini-btn" title="Edit product page" onclick="switchEditorPage('product:${p.slug}')">✎</button>
+              <button class="mini-btn" title="${p.is_active ? "Hide" : "Show"}" onclick="toggleProductActive('${p.id}', ${p.is_active ? 0 : 1})">${p.is_active ? "●" : "◌"}</button>
+              <button class="mini-btn danger" title="Remove product" onclick="deleteProductFromEditor('${p.id}', '${esc(p.name).replace(/'/g, "")}')">✕</button>
+            </div>`
+          )
+          .join("");
+        html += `<button class="add-sec-btn" onclick="openAddProductForm()">+ Add product</button>`;
+        html += `<div id="add-prod-slot"></div>`;
       } else if (id === "demo_3d") {
         html += fieldText("demo3d_kicker", "Eyebrow kicker", false, "Interactive 3D Demo");
         html += fieldText("demo3d_heading", "Heading", false, "Inspect every angle before it arrives.");
@@ -806,20 +822,94 @@
 
       if (activePage.startsWith("product:") && activeProductDraft && mode === "sections") {
         const p = activeProductDraft;
-        head.innerHTML = `<span>${p.name}</span><a href="/products/${p.slug}" target="_blank" style="font-size:11.5px;color:#0284c7;text-decoration:none">Open ↗</a>`;
+        const extra = getPdpExtra(p.slug);
+        if (pickingPdpSection) {
+          head.innerHTML = `<button class="back-link" onclick="pickingPdpSection=false;renderSidebar()">← Product</button><span>Add section</span>`;
+          body.innerHTML = `<div class="picker-grid">${Object.entries(CUSTOM_TEMPLATES)
+            .map(([k, t]) => `<button class="picker-item" onclick="addPdpSection('${k}')"><strong>+ ${t.label}</strong><span>${t.desc}</span></button>`)
+            .join("")}</div>`;
+          return;
+        }
+        if (editingPdpSecId) {
+          const sec = (extra.sections || []).find((x) => x.id === editingPdpSecId);
+          if (sec) return renderPdpSectionInspector(p.slug, sec);
+          editingPdpSecId = null;
+        }
+
+        head.innerHTML = `<span>${esc(p.name)}</span><a href="/products/${p.slug}" target="_blank" style="font-size:11.5px;color:#0284c7;text-decoration:none">Open ↗</a>`;
+        const gal = Array.isArray(p.gallery) ? p.gallery : [];
+        const fins = Array.isArray(p.finishes) ? p.finishes : [];
+        const hls = Array.isArray(p.highlights) ? p.highlights : [];
+        const links = Array.isArray(extra.links) ? extra.links : [];
+        const secs = Array.isArray(extra.sections) ? extra.sections : [];
+
         body.innerHTML = `
           <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;margin-bottom:8px">Product Content</div>
           <div class="field"><label>Product Title</label><input value="${esc(p.name)}" oninput="setPdpField('name', this.value)" /></div>
           <div class="field"><label>Subtitle</label><input value="${esc(p.subtitle)}" oninput="setPdpField('subtitle', this.value)" /></div>
           <div class="field"><label>Full Description</label><textarea rows="4" oninput="setPdpField('description', this.value)">${esc(p.description)}</textarea></div>
-          <div class="field"><label>Price (INR)</label><input type="number" value="${Math.round(Number(p.price_cents || 0) / 100)}" oninput="setPdpField('price_cents', Math.max(100, Number(this.value||0)*100))" /></div>
-          <div class="field"><label>Warranty Label</label><input value="${esc(p.warranty_text)}" oninput="setPdpField('warranty_text', this.value)" /></div>
-          <div class="field"><label>Stock Quantity</label><input type="number" value="${Number(p.stock_qty || 0)}" oninput="setPdpField('stock_qty', Math.max(0, Number(this.value||0)))" /></div>
-          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;margin:16px 0 8px">Product Page Layout</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div class="field"><label>Price (INR)</label><input type="number" value="${Math.round(Number(p.price_cents || 0) / 100)}" oninput="setPdpField('price_cents', Math.max(100, Number(this.value||0)*100))" /></div>
+            <div class="field"><label>Compare Price</label><input type="number" value="${p.compare_at_cents ? Math.round(Number(p.compare_at_cents) / 100) : ""}" placeholder="Optional" oninput="setPdpField('compare_at_cents', this.value ? Number(this.value)*100 : null)" /></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div class="field"><label>Stock Qty</label><input type="number" value="${Number(p.stock_qty || 0)}" oninput="setPdpField('stock_qty', Math.max(0, Number(this.value||0)))" /></div>
+            <div class="field"><label>Warranty</label><input value="${esc(p.warranty_text)}" oninput="setPdpField('warranty_text', this.value)" /></div>
+          </div>
+
+          ${subHeading("Images & Gallery")}
+          <div class="field"><label>Primary Image URL</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <img src="${esc(p.image_url)}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;border:1px solid #e1e3e5;flex-shrink:0" />
+              <input value="${esc(p.image_url)}" oninput="setPdpField('image_url', this.value)" />
+            </div>
+          </div>
+          ${gal.map((url, i) => `<div class="block-card" style="padding:8px">
+            <div class="block-head"><span>Gallery Photo ${i + 1}</span>
+              <div style="display:flex;gap:4px">
+                <button class="mini-btn" title="Set as primary" onclick="promoteGalleryImage(${i})">★</button>
+                <button class="mini-btn danger" onclick="removePdpArr('gallery', ${i})">✕</button>
+              </div>
+            </div>
+            <input value="${esc(url)}" oninput="updatePdpArr('gallery', ${i}, this.value)" />
+          </div>`).join("")}
+          <button class="add-sec-btn" onclick="addPdpArr('gallery', '/images/lifestyle-morning.jpg')">+ Add gallery image</button>
+
+          ${subHeading("Finishes")}
+          ${fins.map((f, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input value="${esc(f)}" oninput="updatePdpArr('finishes', ${i}, this.value)" /><button class="mini-btn danger" onclick="removePdpArr('finishes', ${i})">✕</button></div>`).join("")}
+          <button class="add-sec-btn" onclick="addPdpArr('finishes', 'New Finish')">+ Add finish</button>
+
+          ${subHeading("Key Highlights")}
+          ${hls.map((h, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input value="${esc(h)}" oninput="updatePdpArr('highlights', ${i}, this.value)" /><button class="mini-btn danger" onclick="removePdpArr('highlights', ${i})">✕</button></div>`).join("")}
+          <button class="add-sec-btn" onclick="addPdpArr('highlights', 'New benefit highlight')">+ Add highlight</button>
+
+          ${subHeading("Custom Links & Buttons")}
+          ${links.map((l, i) => `<div class="block-card">
+            <div class="block-head"><span>Link ${i + 1}</span><button class="mini-btn danger" onclick="removePdpLink(${i})">✕</button></div>
+            <div class="field"><label>Label</label><input value="${esc(l.label)}" oninput="updatePdpLink(${i}, 'label', this.value)" /></div>
+            <div class="field"><label>URL</label><input value="${esc(l.href)}" placeholder="https://... or #how" oninput="updatePdpLink(${i}, 'href', this.value)" /></div>
+            <div class="field" style="margin-bottom:0"><label>Style</label><select onchange="updatePdpLink(${i}, 'style', this.value)"><option value="outline" ${l.style !== "dark" ? "selected" : ""}>Outline</option><option value="dark" ${l.style === "dark" ? "selected" : ""}>Solid Dark</option></select></div>
+          </div>`).join("")}
+          <button class="add-sec-btn" onclick="addPdpLink()">+ Add link / button</button>
+
+          ${subHeading("Extra Page Sections")}
+          ${secs.map((sec, i) => `<div class="sec-row ${sec.visible === false ? "hidden-sec" : ""}" onclick="editingPdpSecId='${sec.id}';renderSidebar()">
+            <div class="sec-left"><span class="sec-grip">⋮⋮</span><span>${esc(sec.title || sec.type)}</span></div>
+            <div class="sec-actions">
+              <button class="mini-btn danger" onclick="deletePdpSection('${sec.id}', event)">✕</button>
+              <span style="color:#9ca3af;font-size:15px">›</span>
+            </div>
+          </div>`).join("")}
+          <button class="add-sec-btn" onclick="pickingPdpSection=true;renderSidebar()">+ Add section to this product</button>
+
+          ${subHeading("Product Page Layout")}
           ${fieldSelect("pdp_default_view", "Default media view", [["3d","Interactive 3D View"],["photo","Studio Photo"]])}
           <label class="field-toggle"><span>Show specifications table</span><input type="checkbox" ${draft.pdp_show_specs !== "0" ? "checked" : ""} onchange="setKey('pdp_show_specs', this.checked ? '1' : '0')" /></label>
           <label class="field-toggle"><span>Show care &amp; delivery accordions</span><input type="checkbox" ${draft.pdp_show_accordions !== "0" ? "checked" : ""} onchange="setKey('pdp_show_accordions', this.checked ? '1' : '0')" /></label>
-          <label class="field-toggle"><span>Show related editions</span><input type="checkbox" ${draft.pdp_show_related !== "0" ? "checked" : ""} onchange="setKey('pdp_show_related', this.checked ? '1' : '0')" /></label>`;
+          <label class="field-toggle"><span>Show related editions</span><input type="checkbox" ${draft.pdp_show_related !== "0" ? "checked" : ""} onchange="setKey('pdp_show_related', this.checked ? '1' : '0')" /></label>
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid #e1e3e5">
+            <button class="btn" style="width:100%;color:#dc2626;border-color:#fecaca" onclick="deleteProductFromEditor('${p.id}', '${esc(p.name).replace(/'/g, "")}')">Delete this product</button>
+          </div>`;
         return;
       }
 
@@ -861,6 +951,182 @@
         row("footer", 0, 1);
     }
 
+    let pickingPdpSection = false;
+    let editingPdpSecId = null;
+
+    function getPdpExtra(slug) {
+      try {
+        const parsed = JSON.parse(draft[`pdp_extra_${slug}`] || "{}");
+        return { links: Array.isArray(parsed.links) ? parsed.links : [], sections: Array.isArray(parsed.sections) ? parsed.sections : [] };
+      } catch { return { links: [], sections: [] }; }
+    }
+    function savePdpExtra(slug, extra) {
+      draft[`pdp_extra_${slug}`] = JSON.stringify(extra);
+      pushHistory();
+      sendPreview();
+    }
+    function addPdpArr(field, defaultVal) {
+      if (!activeProductDraft) return;
+      if (!Array.isArray(activeProductDraft[field])) activeProductDraft[field] = [];
+      activeProductDraft[field].push(defaultVal);
+      setPdpField(field, activeProductDraft[field]);
+      renderSidebar();
+    }
+    function updatePdpArr(field, idx, val) {
+      if (!activeProductDraft || !Array.isArray(activeProductDraft[field])) return;
+      activeProductDraft[field][idx] = val;
+      setPdpField(field, activeProductDraft[field]);
+    }
+    function removePdpArr(field, idx) {
+      if (!activeProductDraft || !Array.isArray(activeProductDraft[field])) return;
+      activeProductDraft[field].splice(idx, 1);
+      setPdpField(field, activeProductDraft[field]);
+      renderSidebar();
+    }
+    function promoteGalleryImage(idx) {
+      if (!activeProductDraft || !Array.isArray(activeProductDraft.gallery)) return;
+      const oldMain = activeProductDraft.image_url;
+      activeProductDraft.image_url = activeProductDraft.gallery[idx];
+      activeProductDraft.gallery[idx] = oldMain;
+      setPdpField("image_url", activeProductDraft.image_url);
+      renderSidebar();
+    }
+    function addPdpLink() {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.links.push({ label: "Download Brochure", href: "#how", style: "outline" });
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function updatePdpLink(idx, key, val) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      if (!ex.links[idx]) return;
+      ex.links[idx][key] = val;
+      savePdpExtra(slug, ex);
+    }
+    function removePdpLink(idx) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.links.splice(idx, 1);
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function addPdpSection(type) {
+      const tpl = CUSTOM_TEMPLATES[type];
+      if (!tpl || !activeProductDraft) return;
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      const id = `psec_${Date.now().toString(36)}`;
+      ex.sections.push({ id, ...tpl.create() });
+      pickingPdpSection = false;
+      editingPdpSecId = id;
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function deletePdpSection(id, ev) {
+      if (ev) ev.stopPropagation();
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.sections = ex.sections.filter((s) => s.id !== id);
+      if (editingPdpSecId === id) editingPdpSecId = null;
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function renderPdpSectionInspector(slug, sec) {
+      const head = document.getElementById("sb-head");
+      const body = document.getElementById("sb-body");
+      head.innerHTML = `<button class="back-link" onclick="editingPdpSecId=null;renderSidebar()">← Product</button><span>${esc(sec.title || sec.type)}</span>`;
+      const upd = (k, v) => {
+        const ex = getPdpExtra(slug);
+        const s = ex.sections.find((x) => x.id === sec.id);
+        if (!s) return;
+        s[k] = v;
+        savePdpExtra(slug, ex);
+      };
+      window.__pdpUpd = upd;
+      let html = `
+        <label class="field-toggle"><span>Show section</span><input type="checkbox" ${sec.visible !== false ? "checked" : ""} onchange="window.__pdpUpd('visible', this.checked)" /></label>
+        <div class="field"><label>Section title</label><input value="${esc(sec.title)}" oninput="window.__pdpUpd('title', this.value)" /></div>
+        ${sec.type !== "spacer" ? `
+          <div class="field"><label>Eyebrow</label><input value="${esc(sec.kicker)}" oninput="window.__pdpUpd('kicker', this.value)" /></div>
+          <div class="field"><label>Heading</label><input value="${esc(sec.heading)}" oninput="window.__pdpUpd('heading', this.value)" /></div>
+          <div class="field"><label>Body text</label><textarea rows="3" oninput="window.__pdpUpd('body', this.value)">${esc(sec.body)}</textarea></div>
+          <div class="field"><label>Style</label><select onchange="window.__pdpUpd('theme', this.value)"><option value="paper" ${sec.theme === "paper" ? "selected" : ""}>Soft Paper</option><option value="white" ${sec.theme === "white" ? "selected" : ""}>Pure White</option><option value="ocean" ${sec.theme === "ocean" ? "selected" : ""}>Deep Ocean</option></select></div>` : ""}
+        ${(sec.type === "image_text" || sec.type === "callout_banner") ? `<div class="field"><label>Image URL</label><input value="${esc(sec.imageUrl)}" oninput="window.__pdpUpd('imageUrl', this.value)" /></div>` : ""}
+        <button class="btn" style="width:100%;color:#dc2626;border-color:#fecaca;margin-top:10px" onclick="deletePdpSection('${sec.id}')">Remove section</button>`;
+      body.innerHTML = html;
+    }
+
+    function openAddProductForm() {
+      const slot = document.getElementById("add-prod-slot");
+      if (!slot) return;
+      slot.innerHTML = `<form class="block-card" style="margin-top:8px" onsubmit="createProductFromEditor(event)">
+        <div class="block-head"><span>New Product</span><button type="button" class="mini-btn" onclick="this.closest('form').remove()">✕</button></div>
+        <div class="field"><label>Name</label><input id="np-name" required placeholder="e.g. AquaControl Mini" /></div>
+        <div class="field"><label>Subtitle</label><input id="np-sub" required placeholder="Compact Overhead Tank Edition" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="field"><label>Price (INR)</label><input id="np-price" type="number" required value="9999" /></div>
+          <div class="field"><label>Stock</label><input id="np-stock" type="number" required value="20" /></div>
+        </div>
+        <div class="field"><label>Image URL</label><input id="np-img" value="/images/product-home.jpg" /></div>
+        <div class="field"><label>Category</label><select id="np-cat"><option value="edition">edition</option><option value="collection">collection</option><option value="accessory">accessory</option></select></div>
+        <button class="btn btn-save" type="submit" style="width:100%">Create product</button>
+      </form>`;
+    }
+    async function createProductFromEditor(e) {
+      e.preventDefault();
+      const res = await fetch("/api/store-admin/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("np-name").value.trim(),
+          subtitle: document.getElementById("np-sub").value.trim(),
+          priceInr: Number(document.getElementById("np-price").value),
+          stockQty: Number(document.getElementById("np-stock").value),
+          imageUrl: document.getElementById("np-img").value.trim(),
+          category: document.getElementById("np-cat").value,
+          finishes: ["Pearl White", "Mist Silver"],
+          highlights: ["Automatic overhead tank refill", "Overflow prevention & dry-run safety"],
+        }),
+      });
+      if (!res.ok) return alert("Could not create product.");
+      const d = await res.json();
+      if (d.product) allProducts.push(d.product);
+      refreshPageDropdown();
+      renderSidebar();
+      document.getElementById("preview-frame").src = "/?preview=1";
+    }
+    async function toggleProductActive(id, isActive) {
+      const res = await fetch(`/api/store-admin/products/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !!isActive }),
+      });
+      if (!res.ok) return;
+      const p = allProducts.find((x) => x.id === id);
+      if (p) p.is_active = isActive ? 1 : 0;
+      renderSidebar();
+      document.getElementById("preview-frame").src = "/?preview=1";
+    }
+    async function deleteProductFromEditor(id, name) {
+      if (!confirm(`Permanently delete "${name}"?`)) return;
+      const res = await fetch(`/api/store-admin/products/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) return alert("Could not delete product.");
+      allProducts = allProducts.filter((x) => x.id !== id);
+      refreshPageDropdown();
+      if (activePage.startsWith("product:")) switchEditorPage("home", "collection");
+      else {
+        renderSidebar();
+        document.getElementById("preview-frame").src = "/?preview=1";
+      }
+    }
+    function refreshPageDropdown() {
+      const sel = document.getElementById("page-selector");
+      sel.innerHTML = `<option value="home">Home page</option>` + allProducts.map((p) => `<option value="product:${p.slug}">Product: ${p.name}</option>`).join("");
+      sel.value = activePage;
+    }
+
     async function publish() {
       const btn = document.getElementById("btn-save");
       btn.textContent = "Saving…"; btn.disabled = true;
@@ -882,7 +1148,12 @@
             description: activeProductDraft.description,
             warrantyText: activeProductDraft.warranty_text,
             priceInr: Math.round(Number(activeProductDraft.price_cents) / 100),
+            compareAtInr: activeProductDraft.compare_at_cents ? Math.round(Number(activeProductDraft.compare_at_cents) / 100) : null,
             stockQty: Number(activeProductDraft.stock_qty),
+            imageUrl: activeProductDraft.image_url,
+            gallery: Array.isArray(activeProductDraft.gallery) ? activeProductDraft.gallery : [],
+            finishes: Array.isArray(activeProductDraft.finishes) ? activeProductDraft.finishes : [],
+            highlights: Array.isArray(activeProductDraft.highlights) ? activeProductDraft.highlights : [],
           }),
         });
         prodOk = pRes.ok;

@@ -909,7 +909,8 @@ export default {
             )
             .run();
           await audit(env.STORE_DB, admin.email, "product.created", slug, name);
-          return json({ id }, 201);
+          const created = await env.STORE_DB.prepare(`SELECT * FROM products WHERE id = ?`).bind(id).first<Record<string, unknown>>();
+          return json({ id, slug, product: created ? hydrateProduct(created) : null }, 201);
         }
 
         const prodMatch = pathname.match(/^\/api\/store-admin\/products\/([^/]+)$/);
@@ -919,22 +920,33 @@ export default {
           const existing = await env.STORE_DB.prepare(`SELECT * FROM products WHERE id = ?`).bind(id).first<Record<string, unknown>>();
           if (!existing) return json({ error: "Product not found." }, 404);
           await env.STORE_DB.prepare(
-            `UPDATE products SET name = ?, subtitle = ?, price_cents = ?, stock_qty = ?, is_active = ?, is_featured = ?, description = ?, warranty_text = ? WHERE id = ?`
+            `UPDATE products
+             SET name = ?, subtitle = ?, category = ?, price_cents = ?, compare_at_cents = ?,
+                 stock_qty = ?, is_active = ?, is_featured = ?, description = ?, warranty_text = ?,
+                 image_url = ?, gallery_json = ?, finishes_json = ?, highlights_json = ?
+             WHERE id = ?`
           )
             .bind(
               b.name !== undefined ? String(b.name).trim() : existing.name,
               b.subtitle !== undefined ? String(b.subtitle).trim() : existing.subtitle,
+              b.category !== undefined ? String(b.category).trim() : existing.category,
               b.priceInr !== undefined ? Math.round(Number(b.priceInr) * 100) : existing.price_cents,
+              b.compareAtInr !== undefined ? (b.compareAtInr ? Math.round(Number(b.compareAtInr) * 100) : null) : existing.compare_at_cents,
               b.stockQty !== undefined ? Math.max(0, Number(b.stockQty)) : existing.stock_qty,
               b.isActive !== undefined ? (b.isActive ? 1 : 0) : existing.is_active,
               b.isFeatured !== undefined ? (b.isFeatured ? 1 : 0) : existing.is_featured,
               b.description !== undefined ? String(b.description).trim() : existing.description,
               b.warrantyText !== undefined ? String(b.warrantyText).trim() : existing.warranty_text,
+              b.imageUrl !== undefined ? String(b.imageUrl).trim() : existing.image_url,
+              Array.isArray(b.gallery) ? JSON.stringify(b.gallery.filter(Boolean)) : existing.gallery_json,
+              Array.isArray(b.finishes) ? JSON.stringify(b.finishes.filter(Boolean)) : existing.finishes_json,
+              Array.isArray(b.highlights) ? JSON.stringify(b.highlights.filter(Boolean)) : existing.highlights_json,
               id
             )
             .run();
-          await audit(env.STORE_DB, admin.email, "product.updated", id, JSON.stringify(b));
-          return json({ ok: true });
+          await audit(env.STORE_DB, admin.email, "product.updated", id, String(b.name ?? existing.name));
+          const updated = await env.STORE_DB.prepare(`SELECT * FROM products WHERE id = ?`).bind(id).first<Record<string, unknown>>();
+          return json({ ok: true, product: updated ? hydrateProduct(updated) : null });
         }
         if (prodMatch && method === "DELETE") {
           const id = decodeURIComponent(prodMatch[1]);
