@@ -99,3 +99,124 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_telemetry_device_time ON telemetry(device_id, recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+
+-- =============================================================================
+-- Firmware OTA Management & Distribution Tables (D1 / SQLite)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS firmware_assets (
+  id TEXT PRIMARY KEY,
+  release_id TEXT NOT NULL,
+  storage_key TEXT NOT NULL,
+  original_filename TEXT NOT NULL,
+  content_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+  binary_base64 TEXT,
+  external_url TEXT,
+  sha256_checksum TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  signature_verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS firmware_compatibility (
+  id TEXT PRIMARY KEY,
+  release_id TEXT NOT NULL,
+  hardware_model TEXT NOT NULL,
+  node_type TEXT NOT NULL,
+  min_bootloader_version TEXT NOT NULL DEFAULT '1.0.0',
+  min_current_version TEXT,
+  max_current_version TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ota_deployments (
+  id TEXT PRIMARY KEY,
+  release_id TEXT NOT NULL,
+  deployment_type TEXT NOT NULL, -- single | selected | mass
+  target_hardware_model TEXT,
+  target_node_type TEXT,
+  status TEXT NOT NULL DEFAULT 'active', -- scheduled | active | cancelled | completed
+  scheduled_at TEXT,
+  approval_deadline_at TEXT,
+  created_by TEXT NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ota_deployment_devices (
+  id TEXT PRIMARY KEY,
+  deployment_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  customer_id TEXT,
+  hardware_id TEXT NOT NULL,
+  hardware_model TEXT NOT NULL DEFAULT 'ESP32-WROOM-32',
+  node_type TEXT NOT NULL DEFAULT 'main', -- main | sub
+  current_version TEXT NOT NULL,
+  target_version TEXT NOT NULL,
+  approval_status TEXT NOT NULL DEFAULT 'pending', -- pending | approved | rejected | remind_later
+  ota_status TEXT NOT NULL DEFAULT 'awaiting_approval',
+  progress_pct INTEGER NOT NULL DEFAULT 0,
+  downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+  error_message TEXT,
+  remind_count INTEGER NOT NULL DEFAULT 0,
+  last_reminded_at TEXT,
+  last_stage_at TEXT,
+  completed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ota_approvals (
+  id TEXT PRIMARY KEY,
+  deployment_device_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  decision TEXT NOT NULL, -- approved | rejected | remind_later
+  note TEXT,
+  decided_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ota_download_tokens (
+  token_hash TEXT PRIMARY KEY,
+  deployment_device_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  release_id TEXT NOT NULL,
+  nonce TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at TEXT,
+  revoked INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ota_device_progress (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  deployment_device_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  progress_pct INTEGER NOT NULL DEFAULT 0,
+  downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+  message TEXT,
+  recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ota_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  deployment_device_id TEXT,
+  device_id TEXT,
+  level TEXT NOT NULL DEFAULT 'info',
+  stage TEXT,
+  message TEXT NOT NULL,
+  recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ota_rollback_events (
+  id TEXT PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  deployment_device_id TEXT,
+  from_version TEXT NOT NULL,
+  to_version TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'initiated',
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

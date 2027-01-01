@@ -361,6 +361,40 @@ class ApiService {
     await clearToken();
   }
 
+  Future<List<Map<String, dynamic>>> fetchPendingOta() async {
+    final res = await http.get(
+      Uri.parse('$_baseUrl/api/ota/pending'),
+      headers: _headers,
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Failed to load firmware updates (${res.statusCode})');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (data['items'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> submitOtaDecision({
+    required String deploymentDeviceId,
+    required String decision, // approved | rejected | remind_later
+    String? note,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/api/ota/approvals/${Uri.encodeComponent(deploymentDeviceId)}'),
+      headers: _headers,
+      body: jsonEncode({
+        'decision': decision,
+        if (note != null && note.isNotEmpty) 'note': note,
+      }),
+    );
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 400) {
+      throw Exception(body['error'] ?? 'Could not submit firmware decision');
+    }
+    return body;
+  }
+
   Future<void> deleteAccount() async {
     final res = await http.delete(
       Uri.parse('$_baseUrl/api/users/me'),

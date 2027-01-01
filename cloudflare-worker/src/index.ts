@@ -1,3 +1,4 @@
+import { handleOtaAdminRoutes, handleOtaClientRoutes } from "./ota";
 import {
   buildOtpAuthUri,
   generateBase32Secret,
@@ -126,11 +127,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.6) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 21`).run();
+  // Keep only the current release (1.5.7) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 22`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.6', 'android', '1.5.6', 21, '1.5.6', 0, 'Light tricolor UI redesign, reference-matched dashboard & tabbed settings, exact device placement location capture, and light/dark minimalist IoT admin panel.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.6/AquaControl-v1.5.6.apk', '26346c35e361437148168f042eff3e5a6ae801a374b7651fd713f2dba1e36e66', 18883321, 1)`
+     VALUES ('rel-android-1.5.7', 'android', '1.5.7', 22, '1.5.7', 0, 'Complete Firmware OTA Management & Distribution System with per-device customer approval, 8-stage progress tracking, signed short-lived download tokens, and safe dual-node ESP32 OTA support.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.7/AquaControl-v1.5.7.apk', '9ce8441aa6a69600ca22e936a0c7f83b19b012fcabe7b0d11fab1819904b8992', 18883345, 1)`
   ).run();
 
   schemaReady = true;
@@ -286,6 +287,17 @@ export default {
           timestamp: new Date().toISOString(),
         });
       }
+
+      // Firmware OTA Customer Approval, Download & Device Progress Routes
+      const otaClientRes = await handleOtaClientRoutes(
+        req,
+        env.DB,
+        pathname,
+        method,
+        async () => (await getCustomerSession(req, env))?.customerId ?? null,
+        env.INGEST_API_KEY
+      );
+      if (otaClientRes) return otaClientRes;
 
       // ─────────────────────────────────────────────────────────────────────
       // Mobile App Customer Authentication (Real Cloudflare D1 — No OTP)
@@ -784,17 +796,17 @@ export default {
           return json({
             platform,
             currentVersion,
-            latestVersion: "1.5.6",
-            buildNumber: 21,
-            minSupportedVersion: "1.5.6",
+            latestVersion: "1.5.7",
+            buildNumber: 22,
+            minSupportedVersion: "1.5.7",
             updateAvailable: hasBuildParam
-              ? currentBuildRaw < 21
-              : compareSemver(currentVersion, "1.5.6") < 0,
+              ? currentBuildRaw < 22
+              : compareSemver(currentVersion, "1.5.7") < 0,
             mandatoryUpdate: false,
-            changelog: "Light tricolor UI redesign, reference-matched dashboard & tabbed settings, exact device placement location capture, and light/dark minimalist IoT admin panel.",
-            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.6/AquaControl-v1.5.6.apk",
-            sha256Checksum: "26346c35e361437148168f042eff3e5a6ae801a374b7651fd713f2dba1e36e66",
-            sizeBytes: 18883321,
+            changelog: "Complete Firmware OTA Management & Distribution System with per-device customer approval, 8-stage progress tracking, signed short-lived download tokens, and safe dual-node ESP32 OTA support.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.7/AquaControl-v1.5.7.apk",
+            sha256Checksum: "9ce8441aa6a69600ca22e936a0c7f83b19b012fcabe7b0d11fab1819904b8992",
+            sizeBytes: 18883345,
           });
         }
 
@@ -1225,6 +1237,9 @@ export default {
           ).all();
           return json({ releases: rows.results });
         }
+
+        const otaAdminRes = await handleOtaAdminRoutes(req, env.DB, pathname, method, session.email);
+        if (otaAdminRes) return otaAdminRes;
 
         if (pathname === "/api/admin/audit-logs" && method === "GET") {
           const rows = await env.DB.prepare(

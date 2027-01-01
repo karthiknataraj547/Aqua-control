@@ -376,10 +376,7 @@
               rows.map(r => `<tr><td class="mono">${r.platform}</td><td class="mono" style="color:var(--accent)">v${r.version}</td><td class="mono">${r.build_number}</td><td>${r.is_mandatory ? '<span class="badge danger">YES</span>' : '<span class="badge ok">NO</span>'}</td><td>${r.changelog}</td><td class="mono hint">${r.sha256_checksum ? r.sha256_checksum.slice(0,12)+'…' : '—'}</td><td><button class="btn-ghost" onclick="deleteAppRelease('${r.id}')">Delete</button></td></tr>`).join('')}</tbody></table>
           </div>`;
       } else if (id === 'firmware') {
-        const d = await api('/api/admin/firmware');
-        view.innerHTML = `<div class="card"><table><thead><tr><th>Node</th><th>Version</th><th>Channel</th><th>SHA-256</th><th>Notes</th></tr></thead>
-          <tbody>${(d.releases || []).length === 0 ? `<tr><td colspan="5" class="hint">No firmware releases published yet.</td></tr>` :
-            d.releases.map(r => `<tr><td class="mono">${r.node_type}</td><td class="mono">${r.version}</td><td>${r.channel}</td><td class="mono hint">${r.sha256_checksum.slice(0,12)}…</td><td>${r.changelog || ''}</td></tr>`).join('')}</tbody></table></div>`;
+        await renderOtaConsole(view);
       } else {
         view.innerHTML = `<div class="card"><div class="label">${label}</div><h3 style="margin:8px 0">Connected to Cloudflare D1</h3><p class="hint">Authenticated via Google Authenticator 2FA and D1 sessions.</p></div>`;
       }
@@ -448,6 +445,242 @@
       const d = await r.json();
       if (!r.ok) { document.getElementById('twofa-err').textContent = d.error || 'Invalid code'; return; }
       document.getElementById('twofa-qr-panel').innerHTML = '<div class="badge ok">Google Authenticator updated successfully.</div>';
+    }
+
+    let otaSubTab = 'library';
+    let otaDeployMode = 'single';
+    let selectedDepId = null;
+
+    async function renderOtaConsole(view) {
+      const [ov, relRes, depRes, devRes] = await Promise.all([
+        api('/api/admin/ota/overview'),
+        api('/api/admin/ota/releases'),
+        api('/api/admin/ota/deployments'),
+        api('/api/admin/devices'),
+      ]);
+      const rels = relRes.releases || [];
+      const deps = depRes.deployments || [];
+      const devs = devRes.devices || [];
+      const pubRels = rels.filter(r => r.status === 'published');
+
+      const tabBtn = (k, lbl) => `<button class="${otaSubTab === k ? 'btn' : 'btn-ghost'}" onclick="otaSubTab='${k}';selectedDepId=null;renderOtaConsole(document.getElementById('view'))">${lbl}</button>`;
+
+      let body = `
+        <div class="kpis">
+          <div class="card"><div class="label">OTA Enabled</div><div class="val" style="color:var(--ok)">${ov.otaEnabled ? 'Active' : 'Off'}</div><div class="hint">Customer approval enforced</div></div>
+          <div class="card"><div class="label">Firmware Versions</div><div class="val">${ov.firmwareVersions}</div><div class="hint">${pubRels.length} published</div></div>
+          <div class="card"><div class="label">Eligible Devices</div><div class="val">${ov.eligibleDevices}</div><div class="hint">Registered controllers</div></div>
+          <div class="card"><div class="label">Awaiting Approval</div><div class="val" style="color:var(--warn)">${ov.awaitingApproval}</div><div class="hint">Pending in app</div></div>
+          <div class="card"><div class="label">Successful Updates</div><div class="val" style="color:var(--accent)">${ov.successfulUpdates}</div><div class="hint">${ov.failedUpdates} failed</div></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${tabBtn('library', 'Firmware Library & Upload')}
+          ${tabBtn('deploy', 'Deploy OTA')}
+          ${tabBtn('monitor', 'Deployment Monitor (' + deps.length + ')')}
+        </div>`;
+
+      if (otaSubTab === 'library') {
+        body += `
+          <div class="card">
+            <div class="label" style="margin-bottom:10px">Upload Firmware Package (Created as DRAFT — Must Publish Before Deploy)</div>
+            <form onsubmit="uploadFirmware(event)" class="form-row">
+              <input id="fw-name" required placeholder="Firmware Name (e.g. Main Safety Patch)" />
+              <input id="fw-ver" required placeholder="Version (e.g. 1.2.0)" />
+              <input id="fw-model" value="ESP32-WROOM-32" placeholder="Hardware Model" />
+              <select id="fw-node"><option value="main">Main Node</option><option value="sub">Subnode</option></select>
+              <select id="fw-chan"><option value="stable">Stable</option><option value="beta">Beta</option><option value="testing">Testing</option></select>
+              <input id="fw-boot" value="1.0.0" placeholder="Min Bootloader" />
+              <input id="fw-down" type="number" value="90" placeholder="Downtime (sec)" />
+              <input id="fw-url" placeholder="External Storage URL (for >1.8MB bins)" />
+              <input id="fw-sha" placeholder="Expected SHA-256 (64 hex chars)" />
+              <input id="fw-sig" placeholder="Signature Hex (optional)" />
+              <input id="fw-file" type="file" accept=".bin,.ota,.img,.pkg" />
+              <input id="fw-notes" placeholder="Release notes" />
+              <input id="fw-fixes" placeholder="Bug fixes" />
+              <input id="fw-feat" placeholder="New features" />
+              <input id="fw-sec" placeholder="Security improvements" />
+              <button class="btn" type="submit">Upload &amp; Validate (Draft)</button>
+            </form>
+            <div id="fw-upload-msg" class="hint"></div>
+          </div>
+          <div class="card">
+            <div class="label" style="margin-bottom:10px">Server Firmware Library</div>
+            <table><thead><tr><th>Name / Version</th><th>Model &amp; Node</th><th>Channel</th><th>SHA-256 / Size</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>${rels.length === 0 ? '<tr><td colspan="6" class="hint">No firmware uploaded yet.</td></tr>' :
+              rels.map(r => `<tr>
+                <td><strong>${r.name || 'Firmware'}</strong><div class="mono hint">v${r.version} · boot ≥ ${r.min_bootloader_version || '1.0.0'}</div></td>
+                <td>${r.hardware_model || 'ESP32-WROOM-32'}<div class="hint">${r.node_type === 'sub' ? 'Subnode' : 'Main Node'}</div></td>
+                <td><span class="badge water">${r.channel}</span></td>
+                <td class="mono hint">${(r.sha256_checksum || '').slice(0,12)}…<br/>${Math.round((r.file_size_bytes || r.asset_size_bytes || 0)/1024)} KB ${r.is_signed ? '· SIGNED' : ''}</td>
+                <td><span class="badge ${r.status === 'published' ? 'ok' : r.status === 'archived' ? 'warn' : ''}">${(r.status || 'draft').toUpperCase()}</span></td>
+                <td style="display:flex;gap:6px;flex-wrap:wrap">
+                  ${r.status !== 'published' ? `<button class="btn" onclick="setFwStatus('${r.id}','published')">Publish</button>` : ''}
+                  ${r.status !== 'archived' ? `<button class="btn-ghost" onclick="setFwStatus('${r.id}','archived')">Archive</button>` : ''}
+                  ${r.status !== 'published' ? `<button class="btn-ghost" onclick="delFw('${r.id}')">Delete</button>` : ''}
+                </td>
+              </tr>`).join('')}</tbody></table>
+          </div>`;
+      } else if (otaSubTab === 'deploy') {
+        body += `
+          <div class="card">
+            <div class="label" style="margin-bottom:10px">Create OTA Deployment Request</div>
+            <p class="hint" style="margin-top:0">No firmware update starts until each customer explicitly approves it in the Flutter application.</p>
+            <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+              ${[['single','Single Device OTA'],['selected','Selected Devices OTA'],['mass','Mass OTA (All Eligible)']].map(([m,l]) => `<button type="button" class="${otaDeployMode === m ? 'btn' : 'btn-ghost'}" onclick="otaDeployMode='${m}';renderOtaConsole(document.getElementById('view'))">${l}</button>`).join('')}
+            </div>
+            ${pubRels.length === 0 ? `<div class="badge warn">Publish at least one firmware release in the Library tab before deploying.</div>` : `
+              <form onsubmit="createOtaDeployment(event)">
+                <div class="form-row">
+                  <select id="dep-rel" required>${pubRels.map(r => `<option value="${r.id}">${r.name || 'FW'} v${r.version} (${r.hardware_model} · ${r.node_type})</option>`).join('')}</select>
+                  <input id="dep-sched" type="datetime-local" title="Optional schedule time" />
+                  <input id="dep-deadline" type="datetime-local" title="Approval deadline" />
+                  <input id="dep-notes" placeholder="Deployment notes" />
+                </div>
+                ${otaDeployMode === 'mass' ? `<div class="badge water" style="margin-bottom:12px">Targets all compatible registered devices automatically (per-customer approval required).</div>` : `
+                  <div class="card" style="background:var(--bg);margin-bottom:12px;max-height:240px;overflow-y:auto">
+                    <div class="label" style="margin-bottom:8px">Select Target Device${otaDeployMode === 'single' ? '' : '(s)'}</div>
+                    ${devs.length === 0 ? '<div class="hint">No devices registered.</div>' :
+                      devs.map(d => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px">
+                        <input type="${otaDeployMode === 'single' ? 'radio' : 'checkbox'}" name="ota-dev" value="${d.id}" />
+                        <span class="mono" style="color:var(--accent)">${d.hardware_id}</span>
+                        <span>${d.customer_name || 'Unassigned'} · ${d.tank_name}</span>
+                        <span class="hint mono" style="margin-left:auto">v${d.firmware_version || '1.0.0'} · ${d.online ? 'ONLINE' : 'OFFLINE'}</span>
+                      </label>`).join('')}
+                  </div>`}
+                <button class="btn" type="submit">Send OTA Approval Request</button>
+                <div id="dep-msg" class="hint" style="margin-top:8px"></div>
+              </form>`}
+          </div>`;
+      } else if (otaSubTab === 'monitor') {
+        if (selectedDepId) {
+          const det = await api('/api/admin/ota/deployments/' + encodeURIComponent(selectedDepId));
+          const dd = det.devices || [];
+          const logs = det.logs || [];
+          body += `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+                <div>
+                  <button class="btn-ghost" onclick="selectedDepId=null;renderOtaConsole(document.getElementById('view'))">← Back</button>
+                  <strong style="margin-left:10px">${det.deployment.release_name || 'Release'} v${det.deployment.target_version}</strong>
+                  <span class="badge water">${det.deployment.deployment_type.toUpperCase()}</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button class="btn-ghost" onclick="otaAction('${selectedDepId}','remind')">Remind Pending</button>
+                  <button class="btn-ghost" onclick="otaAction('${selectedDepId}','retry')">Retry Failed</button>
+                  <button class="btn-ghost" onclick="otaAction('${selectedDepId}','cancel')">Cancel Pending</button>
+                  <a class="btn-ghost" style="text-decoration:none" href="/api/admin/ota/deployments/${encodeURIComponent(selectedDepId)}/export">Export CSV</a>
+                </div>
+              </div>
+              <table><thead><tr><th>Device</th><th>Customer</th><th>Version</th><th>Approval</th><th>OTA Status</th><th>Progress</th><th></th></tr></thead>
+              <tbody>${dd.map(x => `<tr>
+                <td class="mono">${x.hardware_id}<div class="hint">${x.node_type}</div></td>
+                <td>${x.customer_name || '—'}</td>
+                <td class="mono">${x.current_version} → ${x.target_version}</td>
+                <td><span class="badge ${x.approval_status === 'approved' ? 'ok' : x.approval_status === 'rejected' ? 'danger' : 'warn'}">${x.approval_status}</span></td>
+                <td><span class="badge ${x.ota_status === 'successful' ? 'ok' : x.ota_status === 'failed' ? 'danger' : 'water'}">${x.ota_status}</span></td>
+                <td class="mono">${x.progress_pct}%</td>
+                <td>${x.ota_status === 'successful' || x.ota_status === 'failed' ? `<button class="btn-ghost" onclick="otaRollback('${selectedDepId}','${x.id}')">Rollback</button>` : ''}</td>
+              </tr>`).join('')}</tbody></table>
+            </div>
+            <div class="card">
+              <div class="label" style="margin-bottom:8px">Installation Logs</div>
+              <table><thead><tr><th>Time</th><th>Level</th><th>Stage</th><th>Message</th></tr></thead>
+              <tbody>${logs.map(l => `<tr><td class="mono hint">${l.recorded_at}</td><td><span class="badge ${l.level === 'error' ? 'danger' : l.level === 'warn' ? 'warn' : ''}">${l.level}</span></td><td class="mono">${l.stage || ''}</td><td>${l.message}</td></tr>`).join('') || '<tr><td colspan="4" class="hint">No logs yet.</td></tr>'}</tbody></table>
+            </div>`;
+        } else {
+          body += `
+            <div class="card">
+              <div class="label" style="margin-bottom:10px">Deployments (Per-Device Approval Tracked)</div>
+              <table><thead><tr><th>Release</th><th>Mode</th><th>Selected</th><th>Approved</th><th>Pending</th><th>Updating</th><th>Success</th><th>Rejected</th><th>Failed</th><th></th></tr></thead>
+              <tbody>${deps.length === 0 ? '<tr><td colspan="10" class="hint">No OTA deployments created yet.</td></tr>' :
+                deps.map(d => `<tr>
+                  <td><strong>${d.release_name || 'FW'}</strong><div class="mono hint">v${d.target_version} · ${d.node_type}</div></td>
+                  <td><span class="badge water">${d.deployment_type}</span></td>
+                  <td class="mono">${d.total_devices}</td>
+                  <td class="mono" style="color:var(--ok)">${d.approved_count}</td>
+                  <td class="mono" style="color:var(--warn)">${d.pending_count}</td>
+                  <td class="mono" style="color:var(--accent)">${d.updating_count}</td>
+                  <td class="mono" style="color:var(--ok)">${d.successful_count}</td>
+                  <td class="mono" style="color:var(--danger)">${d.rejected_count}</td>
+                  <td class="mono" style="color:var(--danger)">${d.failed_count}</td>
+                  <td><button class="btn-ghost" onclick="selectedDepId='${d.id}';renderOtaConsole(document.getElementById('view'))">Details</button></td>
+                </tr>`).join('')}</tbody></table>
+            </div>`;
+        }
+      }
+      view.innerHTML = body;
+    }
+
+    async function uploadFirmware(e) {
+      e.preventDefault();
+      const msg = document.getElementById('fw-upload-msg');
+      msg.textContent = 'Uploading & validating SHA-256…';
+      const fd = new FormData();
+      fd.append('name', document.getElementById('fw-name').value.trim());
+      fd.append('version', document.getElementById('fw-ver').value.trim());
+      fd.append('hardwareModel', document.getElementById('fw-model').value.trim());
+      fd.append('nodeType', document.getElementById('fw-node').value);
+      fd.append('channel', document.getElementById('fw-chan').value);
+      fd.append('minBootloaderVersion', document.getElementById('fw-boot').value.trim());
+      fd.append('expectedDowntimeSec', document.getElementById('fw-down').value);
+      fd.append('externalUrl', document.getElementById('fw-url').value.trim());
+      fd.append('expectedSha256', document.getElementById('fw-sha').value.trim());
+      fd.append('signatureHex', document.getElementById('fw-sig').value.trim());
+      fd.append('releaseNotes', document.getElementById('fw-notes').value.trim());
+      fd.append('bugFixes', document.getElementById('fw-fixes').value.trim());
+      fd.append('newFeatures', document.getElementById('fw-feat').value.trim());
+      fd.append('securityNotes', document.getElementById('fw-sec').value.trim());
+      const f = document.getElementById('fw-file').files[0];
+      if (f) fd.append('file', f);
+      const r = await fetch('/api/admin/ota/releases', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (!r.ok) { msg.style.color = 'var(--danger)'; msg.textContent = d.error || 'Upload failed'; return; }
+      renderOtaConsole(document.getElementById('view'));
+    }
+    async function setFwStatus(id, status) {
+      const r = await fetch('/api/admin/ota/releases/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const d = await r.json();
+      if (!r.ok) { alert(d.error || 'Update failed'); return; }
+      renderOtaConsole(document.getElementById('view'));
+    }
+    async function delFw(id) {
+      if (!confirm('Delete this firmware release?')) return;
+      const r = await fetch('/api/admin/ota/releases/' + encodeURIComponent(id), { method: 'DELETE' });
+      const d = await r.json();
+      if (!r.ok) { alert(d.error || 'Delete failed'); return; }
+      renderOtaConsole(document.getElementById('view'));
+    }
+    async function createOtaDeployment(e) {
+      e.preventDefault();
+      const ids = [...document.querySelectorAll('input[name="ota-dev"]:checked')].map(el => el.value);
+      const r = await fetch('/api/admin/ota/deployments', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          releaseId: document.getElementById('dep-rel').value,
+          deploymentType: otaDeployMode,
+          deviceIds: ids,
+          scheduledAt: document.getElementById('dep-sched').value || null,
+          approvalDeadlineAt: document.getElementById('dep-deadline').value || null,
+          notes: document.getElementById('dep-notes').value.trim(),
+        })
+      });
+      const d = await r.json();
+      if (!r.ok) { document.getElementById('dep-msg').style.color = 'var(--danger)'; document.getElementById('dep-msg').textContent = d.error || 'Deployment failed'; return; }
+      otaSubTab = 'monitor';
+      selectedDepId = d.id;
+      renderOtaConsole(document.getElementById('view'));
+    }
+    async function otaAction(depId, act) {
+      await api('/api/admin/ota/deployments/' + encodeURIComponent(depId) + '/' + act, { method: 'POST' });
+      renderOtaConsole(document.getElementById('view'));
+    }
+    async function otaRollback(depId, ddId) {
+      if (!confirm('Initiate safe rollback event for this device?')) return;
+      await api('/api/admin/ota/deployments/' + encodeURIComponent(depId) + '/rollback', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deploymentDeviceId: ddId, reason: 'Admin requested rollback from monitoring console' })
+      });
+      renderOtaConsole(document.getElementById('view'));
     }
 
     openTab('dashboard', 'Dashboard');
