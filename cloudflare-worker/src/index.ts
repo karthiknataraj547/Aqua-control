@@ -105,6 +105,7 @@ async function ensureSchema(db: D1Database): Promise<void> {
   await db.prepare(`ALTER TABLE customers ADD COLUMN password_hash TEXT`).run().catch(() => undefined);
   await db.prepare(`ALTER TABLE customers ADD COLUMN google_sub TEXT`).run().catch(() => undefined);
   await db.prepare(`ALTER TABLE customers ADD COLUMN avatar_url TEXT`).run().catch(() => undefined);
+  await db.prepare(`ALTER TABLE devices ADD COLUMN location TEXT`).run().catch(() => undefined);
 
   // App Update Engine releases table
   await db.prepare(
@@ -125,11 +126,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.5) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 20`).run();
+  // Keep only the current release (1.5.6) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 21`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.5', 'android', '1.5.5', 20, '1.5.5', 0, 'Flat clean home-automation UI (all unnecessary gradients removed) and smart-home water automation icons throughout the app.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.5/AquaControl-v1.5.5.apk', '9602720c7cbf01ca348e80e394839ecf11dc034d09b5309ef8fd8e501fe932c3', 18818193, 1)`
+     VALUES ('rel-android-1.5.6', 'android', '1.5.6', 21, '1.5.6', 0, 'Light tricolor UI redesign, reference-matched dashboard & tabbed settings, exact device placement location capture, and light/dark minimalist IoT admin panel.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.6/AquaControl-v1.5.6.apk', '26346c35e361437148168f042eff3e5a6ae801a374b7651fd713f2dba1e36e66', 18883321, 1)`
   ).run();
 
   schemaReady = true;
@@ -520,6 +521,8 @@ export default {
           macAddress?: string;
           popCode?: string;
           name?: string;
+          location?: string;
+          propertyName?: string;
         };
         const hwId = String(b.hardwareId ?? "").trim();
         if (!hwId) return json({ error: "hardwareId is required" }, 400);
@@ -532,18 +535,34 @@ export default {
         if (deviceId) {
           await env.DB.prepare(
             `UPDATE devices SET customer_id = ?, name = COALESCE(?, name), mac_address = COALESCE(?, mac_address),
+               property_name = COALESCE(?, property_name), location = COALESCE(?, location),
                main_online = 0, sub_online = 0, mqtt_connected = 0, health_status = 'offline'
              WHERE id = ?`
           )
-            .bind(sess.customer_id, b.name || null, b.macAddress || null, deviceId)
+            .bind(
+              sess.customer_id,
+              b.name || null,
+              b.macAddress || null,
+              b.propertyName || null,
+              b.location || null,
+              deviceId
+            )
             .run();
         } else {
           deviceId = crypto.randomUUID();
           await env.DB.prepare(
-            `INSERT INTO devices (id, hardware_id, customer_id, name, mac_address, main_online, sub_online, mqtt_connected, health_status, last_seen_at)
-             VALUES (?, ?, ?, ?, ?, 0, 0, 0, 'offline', datetime('now', '-10 minutes'))`
+            `INSERT INTO devices (id, hardware_id, customer_id, name, property_name, location, mac_address, main_online, sub_online, mqtt_connected, health_status, last_seen_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 'offline', datetime('now', '-10 minutes'))`
           )
-            .bind(deviceId, hwId, sess.customer_id, b.name || hwId, b.macAddress || null)
+            .bind(
+              deviceId,
+              hwId,
+              sess.customer_id,
+              b.name || hwId,
+              b.propertyName || "Primary Home",
+              b.location || null,
+              b.macAddress || null
+            )
             .run();
         }
 
@@ -626,21 +645,36 @@ export default {
         }
         const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const hwId = String(b.hardwareId || `AQC-${crypto.randomUUID().slice(0, 6).toUpperCase()}`);
+        const propertyName = String(b.propertyName || "Primary Home").trim();
+        const location = String(b.location || "").trim();
+        const existingDev = await env.DB.prepare(`SELECT id FROM devices WHERE hardware_id = ? AND customer_id = ?`)
+          .bind(hwId, sess.customer_id)
+          .first<{ id: string }>();
+        if (existingDev) {
+          await env.DB.prepare(
+            `UPDATE devices SET tank_name = ?, capacity_liters = ?, property_name = ?, location = ? WHERE id = ?`
+          )
+            .bind(String(b.name || "Overhead Tank"), Number(b.capacityLiters ?? 2000), propertyName, location || null, existingDev.id)
+            .run();
+          return json({ tank: { id: existingDev.id, hardware_id: hwId, name: b.name, propertyName, location } }, 200);
+        }
         const id = crypto.randomUUID();
         await env.DB.prepare(
-          `INSERT INTO devices (id, hardware_id, customer_id, name, tank_name, capacity_liters, health_status)
-           VALUES (?, ?, ?, ?, ?, ?, 'normal')`
+          `INSERT INTO devices (id, hardware_id, customer_id, name, property_name, location, tank_name, capacity_liters, health_status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'normal')`
         )
           .bind(
             id,
             hwId,
             sess.customer_id,
             String(b.name || "Water Tank Controller"),
+            propertyName,
+            location || null,
             String(b.name || "Overhead Tank"),
             Number(b.capacityLiters ?? 2000)
           )
           .run();
-        return json({ tank: { id, hardware_id: hwId, name: b.name } }, 201);
+        return json({ tank: { id, hardware_id: hwId, name: b.name, propertyName, location } }, 201);
       }
 
       if (pathname === "/api/properties" && (method === "GET" || method === "POST")) {
@@ -750,17 +784,17 @@ export default {
           return json({
             platform,
             currentVersion,
-            latestVersion: "1.5.5",
-            buildNumber: 20,
-            minSupportedVersion: "1.5.5",
+            latestVersion: "1.5.6",
+            buildNumber: 21,
+            minSupportedVersion: "1.5.6",
             updateAvailable: hasBuildParam
-              ? currentBuildRaw < 20
-              : compareSemver(currentVersion, "1.5.5") < 0,
+              ? currentBuildRaw < 21
+              : compareSemver(currentVersion, "1.5.6") < 0,
             mandatoryUpdate: false,
-            changelog: "Flat clean home-automation UI (all unnecessary gradients removed) and smart-home water automation icons throughout the app.",
-            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.5/AquaControl-v1.5.5.apk",
-            sha256Checksum: "9602720c7cbf01ca348e80e394839ecf11dc034d09b5309ef8fd8e501fe932c3",
-            sizeBytes: 18818193,
+            changelog: "Light tricolor UI redesign, reference-matched dashboard & tabbed settings, exact device placement location capture, and light/dark minimalist IoT admin panel.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.6/AquaControl-v1.5.6.apk",
+            sha256Checksum: "26346c35e361437148168f042eff3e5a6ae801a374b7651fd713f2dba1e36e66",
+            sizeBytes: 18883321,
           });
         }
 
@@ -1060,6 +1094,7 @@ export default {
             name?: string;
             tankName?: string;
             propertyName?: string;
+            location?: string;
             capacityLiters?: number;
             customerId?: string;
             macAddress?: string;
@@ -1069,15 +1104,16 @@ export default {
           }
           const id = crypto.randomUUID();
           await env.DB.prepare(
-            `INSERT INTO devices (id, hardware_id, customer_id, name, property_name, tank_name, capacity_liters, mac_address)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO devices (id, hardware_id, customer_id, name, property_name, location, tank_name, capacity_liters, mac_address)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
             .bind(
               id,
               b.hardwareId.trim(),
               b.customerId || null,
               b.name.trim(),
-              b.propertyName?.trim() || "Primary Property",
+              b.propertyName?.trim() || "Primary Home",
+              b.location?.trim() || null,
               b.tankName?.trim() || "Overhead Tank",
               Number(b.capacityLiters ?? 2000),
               b.macAddress?.trim() || null

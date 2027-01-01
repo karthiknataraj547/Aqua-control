@@ -22,23 +22,23 @@ class _MainShellState extends State<MainShell> {
 
   static const _items = <_NavItem>[
     _NavItem(
-      icon: Icons.home_work_outlined,
-      activeIcon: Icons.home_work_rounded,
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
       label: 'Home',
     ),
     _NavItem(
-      icon: Icons.sensors_outlined,
-      activeIcon: Icons.sensors_rounded,
+      icon: Icons.router_outlined,
+      activeIcon: Icons.router_rounded,
       label: 'Devices',
     ),
     _NavItem(
       icon: Icons.bar_chart_outlined,
       activeIcon: Icons.bar_chart_rounded,
-      label: 'History',
+      label: 'Detailed',
     ),
     _NavItem(
-      icon: Icons.settings_outlined,
-      activeIcon: Icons.settings_rounded,
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
       label: 'Settings',
     ),
   ];
@@ -73,64 +73,60 @@ class _MainShellState extends State<MainShell> {
       body: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 90),
+          padding: const EdgeInsets.only(bottom: 88),
           child: IndexedStack(index: _tab, children: pages),
         ),
       ),
-      // Clean flat floating pill navigation bar (no gradients or glow)
+      // Reference-matched clean light floating pill nav (stacked icon + label)
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
           child: Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            height: 66,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: AquaTheme.surfaceSolid,
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: AquaTheme.borderStrong, width: 1.0),
+              color: AquaTheme.surface,
+              borderRadius: BorderRadius.circular(34),
+              border: Border.all(color: AquaTheme.border, width: 1.0),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(_items.length, (i) {
                 final item = _items[i];
                 final selected = _tab == i;
+                final color = selected ? AquaTheme.water : AquaTheme.textSecondary;
                 return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(28),
                     onTap: () => setState(() => _tab = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: selected ? AquaTheme.water : Colors.transparent,
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                      child: Row(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             selected ? item.activeIcon : item.icon,
-                            size: 20,
-                            color: selected ? AquaTheme.canvasDeep : AquaTheme.textSecondary,
+                            size: 22,
+                            color: color,
                           ),
-                          if (selected) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AquaTheme.canvasDeep,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                              color: color,
                             ),
-                          ],
+                          ),
                         ],
                       ),
                     ),

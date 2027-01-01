@@ -67,7 +67,7 @@ class PumpControlCard extends StatelessWidget {
                   color: estop
                       ? AquaTheme.danger
                       : running
-                          ? AquaTheme.canvasDeep
+                          ? Colors.white
                           : AquaTheme.textSecondary,
                 ),
               ),
@@ -122,8 +122,8 @@ class PumpControlCard extends StatelessWidget {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AquaTheme.water,
-                    foregroundColor: AquaTheme.canvasDeep,
-                    shape: const StadiumBorder(),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   icon: const Icon(Icons.play_arrow_rounded, size: 19),

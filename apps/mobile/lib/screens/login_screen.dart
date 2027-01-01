@@ -7,9 +7,8 @@ import '../core/services/app_update_service.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
 
-/// Mandatory Email + Password & Google Sign-In screen in flat home-automation style.
-/// Includes a compact top-right App Update pill (version & build check ONLY —
-/// zero server URL dialog, zero external links, downloads only if a newer build exists).
+/// Light tricolor sign-in screen with top-right App Update button
+/// (version & build check ONLY — no backend URL, no extra links).
 class LoginScreen extends StatefulWidget {
   final AquaController controller;
 
@@ -43,9 +42,8 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Compact top-right Updates button
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 18, 0),
+              padding: const EdgeInsets.fromLTRB(20, 10, 16, 0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -56,7 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(999),
-                        color: AquaTheme.surfaceSolid,
+                        color: AquaTheme.surface,
                         border: Border.all(color: AquaTheme.borderStrong),
                       ),
                       child: const Row(
@@ -66,11 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           SizedBox(width: 6),
                           Text(
                             'Updates',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AquaTheme.textPrimary,
-                            ),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AquaTheme.textPrimary),
                           ),
                         ],
                       ),
@@ -84,76 +78,60 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
+                    constraints: const BoxConstraints(maxWidth: 400),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Flat Smart-Home Water Icon Crest
                         Center(
                           child: Container(
-                            width: 78,
-                            height: 78,
+                            width: 68,
+                            height: 68,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AquaTheme.surfaceSolid,
-                              border: Border.all(color: AquaTheme.borderWater, width: 1.3),
+                              color: AquaTheme.waterSoft,
+                              border: Border.all(color: AquaTheme.border),
                             ),
-                            child: const Icon(
-                              Icons.water_damage_rounded,
-                              color: AquaTheme.water,
-                              size: 38,
-                            ),
+                            child: const Icon(Icons.water_drop_rounded, color: AquaTheme.water, size: 32),
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
                         const Text(
                           'AquaControl',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 28,
+                            fontSize: 26,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                             color: AquaTheme.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Text(
-                          _register
-                              ? 'Create your home water automation account.'
-                              : 'Manage your smart home water system.',
+                          _register ? 'Create your account' : 'Sign in to manage your water system',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: AquaTheme.textSecondary, fontSize: 13.5),
                         ),
                         const SizedBox(height: 24),
-
-                        // Solid flat auth card
                         Container(
                           padding: const EdgeInsets.all(20),
-                          decoration: AquaTheme.glassCard(radius: 22),
+                          decoration: AquaTheme.glassCard(radius: 18),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (_error != null) ...[
                                 Container(
-                                  padding: const EdgeInsets.all(12),
+                                  padding: const EdgeInsets.all(11),
                                   decoration: BoxDecoration(
-                                    color: AquaTheme.danger.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: AquaTheme.danger.withValues(alpha: 0.45),
-                                    ),
+                                    color: AquaTheme.dangerSoft,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: AquaTheme.danger.withValues(alpha: 0.4)),
                                   ),
                                   child: Text(
                                     _error!,
-                                    style: const TextStyle(
-                                      color: AquaTheme.danger,
-                                      fontSize: 12,
-                                      height: 1.35,
-                                    ),
+                                    style: const TextStyle(color: AquaTheme.danger, fontSize: 12),
                                   ),
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(height: 12),
                               ],
                               if (_register) ...[
                                 TextField(
@@ -170,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 keyboardType: TextInputType.emailAddress,
                                 decoration: const InputDecoration(
                                   labelText: 'Email Address',
-                                  prefixIcon: Icon(Icons.alternate_email_rounded),
+                                  prefixIcon: Icon(Icons.email_outlined),
                                 ),
                               ),
                               const SizedBox(height: 12),
@@ -182,11 +160,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                                   suffixIcon: IconButton(
                                     icon: Icon(
-                                      _obscure
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      color: AquaTheme.textSecondary,
+                                      _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                                       size: 19,
+                                      color: AquaTheme.textSecondary,
                                     ),
                                     onPressed: () => setState(() => _obscure = !_obscure),
                                   ),
@@ -194,36 +170,20 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: 18),
                               ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AquaTheme.water,
-                                  foregroundColor: AquaTheme.canvasDeep,
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                  shape: const StadiumBorder(),
-                                ),
                                 onPressed: _busy ? null : _submitEmail,
                                 child: Text(
-                                  _busy
-                                      ? 'Please wait…'
-                                      : _register
-                                          ? 'Create Account'
-                                          : 'Sign In',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14.5,
-                                  ),
+                                  _busy ? 'Please wait…' : (_register ? 'Create Account' : 'Sign In'),
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 4),
                               TextButton(
                                 onPressed: () => setState(() {
                                   _register = !_register;
                                   _error = null;
                                 }),
                                 child: Text(
-                                  _register
-                                      ? 'Already have an account? Sign in'
-                                      : 'New here? Create an account',
-                                  style: const TextStyle(color: AquaTheme.water),
+                                  _register ? 'Already have an account? Sign in' : 'New here? Create an account',
                                 ),
                               ),
                               const Padding(
@@ -233,14 +193,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     Expanded(child: Divider(color: AquaTheme.border)),
                                     Padding(
                                       padding: EdgeInsets.symmetric(horizontal: 10),
-                                      child: Text(
-                                        'OR',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          letterSpacing: 1.5,
-                                          color: AquaTheme.textMuted,
-                                        ),
-                                      ),
+                                      child: Text('OR', style: TextStyle(fontSize: 10.5, color: AquaTheme.textMuted)),
                                     ),
                                     Expanded(child: Divider(color: AquaTheme.border)),
                                   ],
@@ -248,21 +201,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: 6),
                               OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: AquaTheme.canvasDeep,
-                                  padding: const EdgeInsets.symmetric(vertical: 13),
-                                  side: const BorderSide(color: AquaTheme.borderStrong),
-                                  shape: const StadiumBorder(),
-                                ),
-                                icon: const Icon(
-                                  Icons.g_mobiledata_rounded,
-                                  size: 24,
-                                  color: AquaTheme.textPrimary,
-                                ),
-                                label: const Text(
-                                  'Continue with Google',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
+                                icon: const Icon(Icons.g_mobiledata_rounded, size: 24, color: AquaTheme.textPrimary),
+                                label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w600)),
                                 onPressed: _busy ? null : _signInWithGoogle,
                               ),
                             ],
@@ -272,11 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Text(
                           'v${AppConfig.appVersion} (${AppConfig.appBuildNumber})',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                            color: AquaTheme.textMuted,
-                          ),
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AquaTheme.textMuted),
                         ),
                       ],
                     ),
@@ -328,9 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final googleSignIn = GoogleSignIn(
         scopes: const ['email', 'profile'],
-        serverClientId: AppConfig.googleServerClientId.isNotEmpty
-            ? AppConfig.googleServerClientId
-            : null,
+        serverClientId: AppConfig.googleServerClientId.isNotEmpty ? AppConfig.googleServerClientId : null,
       );
       final account = await googleSignIn.signIn();
       if (account == null) {
@@ -347,8 +281,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       final msg = e.toString().replaceFirst('Exception: ', '');
       if (msg.contains('sign_in_failed') && msg.contains('10')) {
-        setState(() => _error =
-            'Google Sign-In configuration mismatch (code 10). Contact support or sign in with email.');
+        setState(() => _error = 'Google Sign-In configuration mismatch (code 10). Sign in with email or contact support.');
       } else {
         setState(() => _error = msg);
       }
@@ -365,11 +298,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Minimal Login Update dialog — strictly shows version & build number and Check Updates.
-/// Zero links, zero URLs, and only shows Download if server build > installed build.
 class _LoginUpdateDialog extends StatefulWidget {
   final AquaController controller;
-
   const _LoginUpdateDialog({required this.controller});
 
   @override
@@ -386,16 +316,16 @@ class _LoginUpdateDialogState extends State<_LoginUpdateDialog> {
   @override
   void initState() {
     super.initState();
-    _updater.addListener(_onUpdate);
+    _updater.addListener(_refresh);
   }
 
-  void _onUpdate() {
+  void _refresh() {
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _updater.removeListener(_onUpdate);
+    _updater.removeListener(_refresh);
     _updater.dispose();
     super.dispose();
   }
@@ -430,18 +360,8 @@ class _LoginUpdateDialogState extends State<_LoginUpdateDialog> {
   Widget build(BuildContext context) {
     final updateAvailable = _info?.updateAvailable == true;
     return AlertDialog(
-      backgroundColor: AquaTheme.surfaceSolid,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: AquaTheme.borderStrong),
-      ),
-      title: const Row(
-        children: [
-          Icon(Icons.system_update_alt_rounded, color: AquaTheme.water),
-          SizedBox(width: 10),
-          Text('App Update', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        ],
-      ),
+      backgroundColor: AquaTheme.surface,
+      title: const Text('App Update', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -449,8 +369,8 @@ class _LoginUpdateDialogState extends State<_LoginUpdateDialog> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AquaTheme.canvasDeep,
-              borderRadius: BorderRadius.circular(14),
+              color: AquaTheme.canvas,
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AquaTheme.border),
             ),
             child: Column(
@@ -459,7 +379,7 @@ class _LoginUpdateDialogState extends State<_LoginUpdateDialog> {
                 const SizedBox(height: 6),
                 _row('Build', '${AppConfig.appBuildNumber}'),
                 if (_checked && _info != null) ...[
-                  const Divider(color: AquaTheme.border, height: 18),
+                  const Divider(height: 18),
                   _row('Latest Version', 'v${_info!.latestVersion}'),
                   const SizedBox(height: 6),
                   _row('Latest Build', '${_info!.buildNumber}'),
@@ -474,34 +394,20 @@ class _LoginUpdateDialogState extends State<_LoginUpdateDialog> {
             const SizedBox(height: 10),
             const Row(
               children: [
-                Icon(Icons.verified_rounded, color: AquaTheme.ok, size: 16),
+                Icon(Icons.check_circle_rounded, color: AquaTheme.ok, size: 16),
                 SizedBox(width: 6),
-                Text(
-                  'You are on the latest version.',
-                  style: TextStyle(color: AquaTheme.ok, fontSize: 12, fontWeight: FontWeight.w600),
-                ),
+                Text('Latest version installed.', style: TextStyle(color: AquaTheme.ok, fontSize: 12, fontWeight: FontWeight.w600)),
               ],
             ),
           ],
           if (_updater.isBusy) ...[
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: _updater.state == UpdateDownloadState.verifying
-                    ? null
-                    : (_updater.totalBytes > 0 ? _updater.progress : null),
-                minHeight: 7,
-                backgroundColor: AquaTheme.surfaceElevated,
-                valueColor: const AlwaysStoppedAnimation<Color>(AquaTheme.water),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _updater.state == UpdateDownloadState.verifying
-                  ? 'Verifying package…'
-                  : '${(_updater.progress * 100).toStringAsFixed(0)}%',
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: AquaTheme.aquaBright),
+            LinearProgressIndicator(
+              value: _updater.state == UpdateDownloadState.verifying
+                  ? null
+                  : (_updater.totalBytes > 0 ? _updater.progress : null),
+              color: AquaTheme.water,
+              backgroundColor: AquaTheme.canvasMid,
             ),
           ],
           if (_updater.errorMessage != null && !_updater.isBusy) ...[
@@ -511,61 +417,26 @@ class _LoginUpdateDialogState extends State<_LoginUpdateDialog> {
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: _updater.isBusy ? null : () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+        TextButton(onPressed: _updater.isBusy ? null : () => Navigator.pop(context), child: const Text('Close')),
         if (updateAvailable && _info != null)
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AquaTheme.water,
-              foregroundColor: AquaTheme.canvasDeep,
-            ),
-            icon: const Icon(Icons.download_rounded, size: 17),
-            label: Text(
-              _updater.isBusy ? 'Downloading…' : 'Download',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+          ElevatedButton(
             onPressed: _updater.isBusy ? null : () => _updater.downloadAndInstall(_info!),
+            child: Text(_updater.isBusy ? 'Downloading…' : 'Download'),
           )
         else
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AquaTheme.water,
-              foregroundColor: AquaTheme.canvasDeep,
-            ),
-            icon: _checking
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AquaTheme.canvasDeep),
-                  )
-                : const Icon(Icons.refresh_rounded, size: 17),
-            label: Text(
-              _checking ? 'Checking…' : 'Check updates',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+          ElevatedButton(
             onPressed: _checking ? null : _check,
+            child: Text(_checking ? 'Checking…' : 'Check updates'),
           ),
       ],
     );
   }
 
-  Widget _row(String k, String v) {
-    return Row(
-      children: [
-        Text(k, style: const TextStyle(fontSize: 12.5, color: AquaTheme.textSecondary)),
-        const Spacer(),
-        Text(
-          v,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: AquaTheme.textPrimary,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _row(String k, String v) => Row(
+        children: [
+          Text(k, style: const TextStyle(fontSize: 12.5, color: AquaTheme.textSecondary)),
+          const Spacer(),
+          Text(v, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
+      );
 }

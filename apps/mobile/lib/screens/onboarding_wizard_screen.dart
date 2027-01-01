@@ -66,8 +66,10 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
   String? _propertyId;
   String _hardwareId = '';
 
-  // Step 4: Tank calibration
+  // Step 4: Tank calibration & exact installation location
   final _tankNameCtrl = TextEditingController(text: 'Overhead Tank');
+  final _propertyNameCtrl = TextEditingController(text: 'Primary Home');
+  final _locationCtrl = TextEditingController();
   String _tankShape = 'cylindrical';
   final _capacityCtrl = TextEditingController(text: '2000');
   final _heightCtrl = TextEditingController(text: '160');
@@ -99,6 +101,8 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
     _wifiPassCtrl.dispose();
     _popCtrl.dispose();
     _tankNameCtrl.dispose();
+    _propertyNameCtrl.dispose();
+    _locationCtrl.dispose();
     _capacityCtrl.dispose();
     _heightCtrl.dispose();
     _diameterCtrl.dispose();
@@ -644,6 +648,34 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
       case 4:
         return ListView(
           children: [
+            const Text(
+              'Where is this controller placed?',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Enter the property address and exact tank placement so it appears in your dashboard header.',
+              style: TextStyle(fontSize: 12.5, color: AquaTheme.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _propertyNameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Property / Home Name',
+                hintText: 'e.g. 314 MG Road, Unit 2',
+                prefixIcon: Icon(Icons.home_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _locationCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Exact Placement Location',
+                hintText: 'e.g. North Terrace Overhead Tank, Floor 3',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
             TextField(controller: _tankNameCtrl, decoration: const InputDecoration(labelText: 'Tank Name')),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -787,6 +819,10 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
         final propId = _propertyId ?? await widget.controller.api.ensureDefaultProperty('Primary Property');
         await widget.controller.api.createTank({
           'propertyId': propId,
+          'propertyName': _propertyNameCtrl.text.trim().isEmpty
+              ? 'Primary Home'
+              : _propertyNameCtrl.text.trim(),
+          'location': _locationCtrl.text.trim(),
           'hardwareId': _hardwareId,
           if (_provisionedDeviceId != null) 'deviceId': _provisionedDeviceId,
           'name': _tankNameCtrl.text.trim(),

@@ -6,66 +6,75 @@
   <title>AquaControl Admin Login · Google Authenticator</title>
   <script src="/qr.js"></script>
   <style>
-    :root {
-      --bg: #141210;
-      --card: rgba(34, 30, 26, 0.94);
-      --border: rgba(255, 255, 255, 0.09);
-      --amber: #f5b461;
-      --amber-hi: #ffd08a;
-      --ok: #34d399;
+    :root, [data-theme="light"] {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --amber: #0284c7;
+      --amber-hi: #0369a1;
+      --ok: #0d9488;
+      --danger: #dc2626;
+      --text: #0f172a;
+      --muted: #475569;
+      --input-bg: #f8fafc;
+      --font: "Inter", system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    [data-theme="dark"] {
+      --bg: #090c10;
+      --card: #11161d;
+      --border: #212b36;
+      --amber: #38bdf8;
+      --amber-hi: #7dd3fc;
+      --ok: #2dd4bf;
       --danger: #f87171;
-      --text: #f7f5f2;
-      --muted: #a39e96;
-      --font: "Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif;
-      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --input-bg: #0d1218;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; font-family: var(--font); color: var(--text); min-height: 100vh;
       display: grid; place-items: center; padding: 24px;
-      background:
-        radial-gradient(ellipse 65% 45% at 88% -8%, rgba(245, 180, 97, 0.1), transparent 60%),
-        var(--bg);
+      background: var(--bg);
     }
     .card {
-      width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--border);
-      border-radius: 24px; padding: 32px; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+      width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 30px;
     }
     .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
     .logo {
-      width: 44px; height: 44px; border-radius: 50%;
-      background: rgba(245, 180, 97, 0.14); border: 1px solid rgba(245, 180, 97, 0.45);
-      display: grid; place-items: center; font-size: 20px;
+      width: 40px; height: 40px; border-radius: 10px;
+      background: var(--amber); color: #ffffff; font-weight: 700;
+      display: grid; place-items: center; font-size: 16px;
     }
     label { display: block; margin-bottom: 14px; }
-    label span { display: block; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+    label span { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
     input {
-      width: 100%; padding: 12px 14px; border-radius: 14px; outline: none;
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      width: 100%; padding: 11px 13px; border-radius: 10px; outline: none;
+      background: var(--input-bg); border: 1px solid var(--border);
       color: var(--text); font-size: 14px; font-family: inherit;
     }
     input:focus { border-color: var(--amber); }
     input.totp { font-family: var(--mono); text-align: center; letter-spacing: 0.35em; font-size: 20px; font-weight: 700; }
     .btn {
-      width: 100%; padding: 13px; border: 0; border-radius: 999px; cursor: pointer;
-      background: linear-gradient(135deg, #ffd08a 0%, #f5b461 55%, #d98d32 100%);
-      color: #141210; font-weight: 800; font-size: 14px;
-      box-shadow: 0 0 22px rgba(245, 180, 97, 0.25);
+      width: 100%; padding: 12px; border: 0; border-radius: 10px; cursor: pointer;
+      background: var(--amber); color: #ffffff; font-weight: 700; font-size: 14px;
     }
+    [data-theme="dark"] .btn { color: #090c10; }
     .btn:disabled { opacity: 0.6; cursor: wait; }
     .btn-ghost {
-      background: rgba(255,255,255,0.05); color: var(--amber-hi); border: 1px solid rgba(245,180,97,0.35);
-      padding: 8px 14px; border-radius: 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+      background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
     .qr-wrap {
-      display: flex; justify-content: center; padding: 14px; border-radius: 16px;
-      background: #ffffff; width: fit-content; margin: 12px auto;
-      box-shadow: 0 0 28px rgba(245, 180, 97, 0.2);
+      display: flex; justify-content: center; padding: 12px; border-radius: 12px;
+      background: #ffffff; border: 1px solid var(--border); width: fit-content; margin: 12px auto;
     }
     .qr-wrap svg { display: block; width: 200px; height: 200px; }
     .secret-box {
-      padding: 14px; border-radius: 16px; background: rgba(0,0,0,0.3);
-      border: 1px solid rgba(245, 180, 97, 0.3); margin: 14px 0;
+      padding: 12px; border-radius: 12px; background: var(--input-bg);
+      border: 1px solid var(--border); margin: 14px 0;
     }
     .secret-key { font-family: var(--mono); font-size: 15px; color: var(--amber-hi); letter-spacing: 0.14em; word-break: break-all; margin: 6px 0 8px; }
     .err { padding: 11px 14px; border-radius: 12px; background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.4); color: var(--danger); font-size: 12px; margin-bottom: 14px; }
@@ -74,13 +83,17 @@
   </style>
 </head>
 <body>
+  <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('aqc_admin_theme') || 'light');</script>
   <div class="card">
-    <div class="brand">
-      <div class="logo">🔐</div>
-      <div>
-        <h1 style="margin:0;font-size:19px" id="heading">AquaControl Admin</h1>
-        <p style="margin:2px 0 0;font-size:12px;color:var(--muted)" id="subheading">Checking security status…</p>
+    <div class="brand" style="justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="logo">A</div>
+        <div>
+          <h1 style="margin:0;font-size:18px" id="heading">AquaControl Admin</h1>
+          <p style="margin:2px 0 0;font-size:12px;color:var(--muted)" id="subheading">Checking security status…</p>
+        </div>
       </div>
+      <button type="button" class="btn-ghost" onclick="const n=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',n);localStorage.setItem('aqc_admin_theme',n);this.textContent=n==='dark'?'Light':'Dark';">Theme</button>
     </div>
 
     <div id="error" class="err hidden"></div>

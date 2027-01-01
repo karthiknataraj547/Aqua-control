@@ -9,6 +9,8 @@ class TankDeviceModel {
   final String tankId;
   final String tankName;
   final String tankShape; // rectangular | cylindrical | custom
+  final String propertyName;
+  final String location;
   final double capacityLiters;
   final String macAddress;
   final String firmwareVersion;
@@ -38,6 +40,8 @@ class TankDeviceModel {
     required this.tankId,
     required this.tankName,
     required this.tankShape,
+    this.propertyName = 'Primary Home',
+    this.location = '',
     required this.capacityLiters,
     required this.macAddress,
     required this.firmwareVersion,
@@ -61,6 +65,12 @@ class TankDeviceModel {
     this.lastPumpStartedAt,
   });
 
+  String get displayLocation {
+    if (location.trim().isNotEmpty) return location.trim();
+    if (propertyName.trim().isNotEmpty) return propertyName.trim();
+    return tankName;
+  }
+
   factory TankDeviceModel.fromJson(Map<String, dynamic> j) {
     final ps = (j['pump_state'] ?? 'stopped').toString();
     final pumpState = switch (ps) {
@@ -76,6 +86,8 @@ class TankDeviceModel {
       tankId: (j['tank_id'] ?? '').toString(),
       tankName: (j['tank_name'] ?? 'Overhead Tank').toString(),
       tankShape: (j['shape'] ?? 'cylindrical').toString(),
+      propertyName: (j['property_name'] ?? 'Primary Home').toString(),
+      location: (j['location'] ?? '').toString(),
       capacityLiters: _toDouble(j['capacity_liters'], 2000),
       macAddress: (j['mac_address'] ?? '—').toString(),
       firmwareVersion: (j['main_firmware_version'] ?? '1.0.0').toString(),
@@ -120,6 +132,8 @@ class TankDeviceModel {
       tankId: tankId,
       tankName: tankName,
       tankShape: tankShape,
+      propertyName: propertyName,
+      location: location,
       capacityLiters: capacityLiters,
       macAddress: macAddress,
       firmwareVersion: firmwareVersion,

@@ -275,6 +275,8 @@ class ApiService {
     required String popCode,
     required String propertyId,
     required String name,
+    String? propertyName,
+    String? location,
   }) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/api/devices/provision'),
@@ -285,6 +287,8 @@ class ApiService {
         'popCode': popCode,
         'propertyId': propertyId,
         'name': name,
+        if (propertyName != null && propertyName.isNotEmpty) 'propertyName': propertyName,
+        if (location != null && location.isNotEmpty) 'location': location,
       }),
     );
     if (res.statusCode >= 400) {
