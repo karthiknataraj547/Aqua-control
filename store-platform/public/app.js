@@ -200,7 +200,10 @@ function applySiteSettings(s) {
   const trackWrap = document.getElementById("track");
   if (trackWrap) trackWrap.style.display = s.show_track === "0" && s.show_concierge === "0" ? "none" : "";
 
-  // Shopify-style live section reordering
+  // Render dynamic custom sections added from the Shopify-style Theme Editor
+  renderCustomSections(s);
+
+  // Shopify-style live section reordering (interleaves built-in + custom sections)
   if (s.sections_order) {
     try {
       const root = document.getElementById("cms-sections-root");
@@ -226,6 +229,127 @@ function applySiteSettings(s) {
     soc.innerHTML = items
       .map(([lbl, url]) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${lbl}</a>`)
       .join("");
+  }
+}
+
+function escHtml(v) {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function renderCustomButtons(btns, darkBg) {
+  if (!Array.isArray(btns) || !btns.length) return "";
+  return `<div class="cs-btns">${btns
+    .map((b) => {
+      const st = b.style || "dark";
+      const cls =
+        st === "outline"
+          ? darkBg ? "btn btn-outline-light" : "btn btn-outline"
+          : st === "light"
+          ? "btn btn-light"
+          : darkBg ? "btn btn-light" : "btn btn-dark";
+      const href = escHtml(b.href || "#collection");
+      const ext = href.startsWith("http") ? ` target="_blank" rel="noopener"` : "";
+      return `<a href="${href}" class="${cls}"${ext}>${escHtml(b.label || "Learn more")}</a>`;
+    })
+    .join("")}</div>`;
+}
+
+function renderCustomSections(s) {
+  const root = document.getElementById("cms-sections-root");
+  if (!root) return;
+  let sections = [];
+  try { sections = JSON.parse(s.custom_sections || "[]"); } catch {}
+  if (!Array.isArray(sections)) sections = [];
+
+  // Remove old dynamic nodes no longer present
+  const validIds = new Set(sections.map((sec) => sec.id));
+  root.querySelectorAll("[data-custom-section='1']").forEach((el) => {
+    if (!validIds.has(el.dataset.sectionId)) el.remove();
+  });
+
+  for (const sec of sections) {
+    let el = root.querySelector(`[data-section-id="${sec.id}"]`);
+    if (!el) {
+      el = document.createElement("div");
+      el.dataset.sectionId = sec.id;
+      el.dataset.customSection = "1";
+      el.id = `sec-${sec.id}`;
+      root.appendChild(el);
+    }
+    if (sec.visible === false) {
+      el.style.display = "none";
+      continue;
+    }
+    el.style.display = "";
+    const theme = ["white", "paper", "ocean"].includes(sec.theme) ? sec.theme : "white";
+    const darkBg = theme === "ocean" || sec.type === "callout_banner";
+    const center = sec.align === "center" ? " cs-center" : "";
+
+    if (sec.type === "rich_text") {
+      el.innerHTML = `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner${center}">
+        ${sec.kicker ? `<div class="kicker">${escHtml(sec.kicker)}</div>` : ""}
+        ${sec.heading ? `<h2 class="cs-title serif">${escHtml(sec.heading)}</h2>` : ""}
+        ${sec.body ? `<p class="cs-body">${escHtml(sec.body)}</p>` : ""}
+        ${renderCustomButtons(sec.buttons, darkBg)}
+      </div></section>`;
+    } else if (sec.type === "image_text") {
+      const right = sec.imagePos === "right" ? " img-right" : "";
+      el.innerHTML = `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner"><div class="cs-split${right}">
+        <div class="cs-media"><img src="${escHtml(sec.imageUrl || "/images/lifestyle-morning.jpg")}" alt="${escHtml(sec.heading || "")}" loading="lazy" /></div>
+        <div>
+          ${sec.kicker ? `<div class="kicker">${escHtml(sec.kicker)}</div>` : ""}
+          ${sec.heading ? `<h2 class="cs-title serif">${escHtml(sec.heading)}</h2>` : ""}
+          ${sec.body ? `<p class="cs-body">${escHtml(sec.body)}</p>` : ""}
+          ${renderCustomButtons(sec.buttons, darkBg)}
+        </div>
+      </div></div></section>`;
+    } else if (sec.type === "feature_grid") {
+      const cols = ["2", "3", "4"].includes(String(sec.cols)) ? String(sec.cols) : "3";
+      const items = Array.isArray(sec.items) ? sec.items : [];
+      el.innerHTML = `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner${center}">
+        ${sec.kicker ? `<div class="kicker">${escHtml(sec.kicker)}</div>` : ""}
+        ${sec.heading ? `<h2 class="cs-title serif">${escHtml(sec.heading)}</h2>` : ""}
+        ${sec.body ? `<p class="cs-body">${escHtml(sec.body)}</p>` : ""}
+        <div class="cs-fgrid cols-${cols}">
+          ${items.map((it) => `<div class="cs-fcard"><strong>${escHtml(it.title)}</strong><p>${escHtml(it.desc)}</p></div>`).join("")}
+        </div>
+        ${renderCustomButtons(sec.buttons, darkBg)}
+      </div></section>`;
+    } else if (sec.type === "callout_banner") {
+      const op = Math.max(0, Math.min(0.92, Number(sec.overlay ?? 0.55)));
+      el.innerHTML = `<section class="cs-banner">
+        <div class="cs-banner-bg" style="background-image:url('${escHtml(sec.imageUrl || "/images/hero-home.jpg")}')"></div>
+        <div class="cs-banner-scrim" style="opacity:${op}"></div>
+        <div class="cs-inner${center}">
+          ${sec.kicker ? `<div class="kicker">${escHtml(sec.kicker)}</div>` : ""}
+          ${sec.heading ? `<h2 class="cs-title serif">${escHtml(sec.heading)}</h2>` : ""}
+          ${sec.body ? `<p class="cs-body">${escHtml(sec.body)}</p>` : ""}
+          ${renderCustomButtons(sec.buttons, true)}
+        </div>
+      </section>`;
+    } else if (sec.type === "faq") {
+      const items = Array.isArray(sec.items) ? sec.items : [];
+      el.innerHTML = `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner cs-center">
+        ${sec.kicker ? `<div class="kicker">${escHtml(sec.kicker)}</div>` : ""}
+        ${sec.heading ? `<h2 class="cs-title serif">${escHtml(sec.heading)}</h2>` : ""}
+        <div class="cs-faq">${items.map((it) => `<details><summary>${escHtml(it.q)}</summary><p>${escHtml(it.a)}</p></details>`).join("")}</div>
+      </div></section>`;
+    } else if (sec.type === "testimonials") {
+      const items = Array.isArray(sec.items) ? sec.items : [];
+      el.innerHTML = `<section class="cs-sec cs-theme-${theme}"><div class="cs-inner">
+        ${sec.kicker ? `<div class="kicker">${escHtml(sec.kicker)}</div>` : ""}
+        ${sec.heading ? `<h2 class="cs-title serif">${escHtml(sec.heading)}</h2>` : ""}
+        <div class="cs-quotes">${items.map((it) => `<div class="cs-qcard"><blockquote class="serif">“${escHtml(it.quote)}”</blockquote><cite>${escHtml(it.author)}${it.role ? ` · ${escHtml(it.role)}` : ""}</cite></div>`).join("")}</div>
+      </div></section>`;
+    } else if (sec.type === "button_strip") {
+      el.innerHTML = `<section class="cs-sec cs-theme-${theme}" style="padding:44px 28px"><div class="cs-inner cs-center">
+        ${sec.heading ? `<div class="kicker" style="margin-bottom:4px">${escHtml(sec.heading)}</div>` : ""}
+        ${renderCustomButtons(sec.buttons, darkBg)}
+      </div></section>`;
+    } else if (sec.type === "spacer") {
+      const h = Math.max(16, Math.min(200, Number(sec.height ?? 64)));
+      el.innerHTML = `<div class="cs-spacer cs-theme-${theme}" style="height:${h}px">${sec.showLine ? `<div class="cs-spacer-line"></div>` : ""}</div>`;
+    }
   }
 }
 

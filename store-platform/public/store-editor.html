@@ -64,7 +64,26 @@
       cursor: pointer; color: #5c5f62; font-size: 12px; display: grid; place-items: center;
     }
     .mini-btn:hover { background: #e5e7eb; color: #111; }
+    .mini-btn.danger:hover { background: #fee2e2; color: #dc2626; }
     .back-link { border: 0; background: none; color: #0284c7; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; }
+    .add-sec-btn {
+      width: 100%; margin: 10px 0 4px; padding: 9px 12px; border-radius: 8px;
+      border: 1px dashed #0284c7; background: #f0f9ff; color: #0284c7;
+      font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .add-sec-btn:hover { background: #e0f2fe; }
+    .picker-grid { display: grid; gap: 8px; }
+    .picker-item {
+      text-align: left; border: 1px solid #e1e3e5; background: #fff; border-radius: 10px;
+      padding: 11px 12px; cursor: pointer; font-family: inherit; transition: border-color 0.15s, background 0.15s;
+    }
+    .picker-item:hover { border-color: #0284c7; background: #f8fafc; }
+    .picker-item strong { display: block; font-size: 13px; color: #1a1a1a; }
+    .picker-item span { font-size: 11.5px; color: #6d7175; }
+    .block-card {
+      border: 1px solid #e1e3e5; background: #f9fafb; border-radius: 9px; padding: 10px; margin-bottom: 10px;
+    }
+    .block-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11.5px; font-weight: 700; color: #404448; }
 
     .field { margin-bottom: 14px; }
     .field label { display: block; font-size: 11.5px; font-weight: 600; color: #404448; margin-bottom: 5px; }
@@ -162,13 +181,221 @@
     let activePage = "home";
     let allProducts = [];
     let activeProductDraft = null;
+    let pickingSection = false;
+
+    const CUSTOM_TEMPLATES = {
+      rich_text: {
+        label: "Rich Text & Buttons",
+        desc: "Headline, paragraph, and one or more action buttons",
+        create: () => ({
+          type: "rich_text", title: "Rich Text", visible: true, theme: "paper", align: "center",
+          kicker: "Highlight", heading: "Built for calm everyday living.",
+          body: "Share a story, announcement, or key promise with clean typography and custom buttons.",
+          buttons: [{ label: "Explore Editions", href: "#collection", style: "dark" }],
+        }),
+      },
+      image_text: {
+        label: "Image + Text Split",
+        desc: "Side-by-side photo, headline, copy, and buttons",
+        create: () => ({
+          type: "image_text", title: "Image + Text", visible: true, theme: "white", imagePos: "left",
+          imageUrl: "/images/lifestyle-morning.jpg", kicker: "Designed for Homes",
+          heading: "Always ready before your morning starts.",
+          body: "Highlight installation ease, materials, or warranty care with a large editorial photograph.",
+          buttons: [{ label: "Learn more", href: "#how", style: "dark" }],
+        }),
+      },
+      feature_grid: {
+        label: "Feature Grid",
+        desc: "2, 3, or 4 columns of addable benefit cards",
+        create: () => ({
+          type: "feature_grid", title: "Feature Grid", visible: true, theme: "paper", align: "left", cols: "3",
+          kicker: "Why AquaControl", heading: "Thoughtful details throughout.", body: "",
+          items: [
+            { title: "Automatic Refill", desc: "Starts calmly before your reserve dips low." },
+            { title: "Clean Auto-Stop", desc: "Zero rooftop spills or wasted water." },
+            { title: "Pump Safeguard", desc: "Protects your motor when source water is low." },
+          ],
+          buttons: [],
+        }),
+      },
+      callout_banner: {
+        label: "Photo Callout Banner",
+        desc: "Full-width image banner with overlay and CTA buttons",
+        create: () => ({
+          type: "callout_banner", title: "Callout Banner", visible: true, align: "center",
+          imageUrl: "/images/hero-home.jpg", overlay: 0.56, kicker: "Limited Offer",
+          heading: "Upgrade your home this season.",
+          body: "Use code WELCOME10 at checkout for 10% off your order.",
+          buttons: [{ label: "Shop now", href: "#collection", style: "light" }],
+        }),
+      },
+      faq: {
+        label: "FAQ Accordion",
+        desc: "Expandable questions and answers list",
+        create: () => ({
+          type: "faq", title: "FAQ", visible: true, theme: "white",
+          kicker: "Questions", heading: "Frequently asked.",
+          items: [
+            { q: "Does it work with my existing overhead tank?", a: "Yes — AquaControl fits standard residential overhead tanks in apartments, villas, and multi-tank homes." },
+            { q: "What happens if source water runs dry?", a: "Built-in dry-run protection pauses the pump automatically to keep your motor safe." },
+          ],
+        }),
+      },
+      testimonials: {
+        label: "Customer Reviews",
+        desc: "Homeowner quotes with name and city",
+        create: () => ({
+          type: "testimonials", title: "Reviews", visible: true, theme: "paper",
+          kicker: "Homeowners", heading: "Quietly trusted across homes.",
+          items: [
+            { quote: "We haven't touched the pump switch or worried about rooftop overflow in months.", author: "Ananya R.", role: "Bengaluru" },
+            { quote: "Clean look, easy setup, and our terrace stays completely dry.", author: "Karthik M.", role: "Coimbatore" },
+          ],
+        }),
+      },
+      button_strip: {
+        label: "Button Row / Quick Links",
+        desc: "Add multiple custom buttons and links anywhere",
+        create: () => ({
+          type: "button_strip", title: "Buttons", visible: true, theme: "white",
+          heading: "Quick links",
+          buttons: [
+            { label: "Shop Home", href: "/products/aquacontrol-home", style: "dark" },
+            { label: "Shop Villa", href: "/products/aquacontrol-villa", style: "outline" },
+          ],
+        }),
+      },
+      spacer: {
+        label: "Spacer / Divider",
+        desc: "Add breathing room or a hairline divider line",
+        create: () => ({
+          type: "spacer", title: "Spacer", visible: true, theme: "white", height: 64, showLine: true,
+        }),
+      },
+    };
+
+    function getCustomSections() {
+      try {
+        const arr = JSON.parse(draft.custom_sections || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch { return []; }
+    }
+
+    function saveCustomSections(arr, anchor) {
+      draft.custom_sections = JSON.stringify(arr);
+      pushHistory();
+      sendPreview(anchor);
+    }
+
+    function getCustomById(id) {
+      return getCustomSections().find((c) => c.id === id) || null;
+    }
+
+    function metaFor(id) {
+      if (SECTION_META[id]) return SECTION_META[id];
+      const cs = getCustomById(id);
+      if (cs) return { label: cs.title || CUSTOM_TEMPLATES[cs.type]?.label || "Custom Section", anchor: `sec-${cs.id}`, custom: true };
+      return null;
+    }
 
     function getOrder() {
       try {
         const arr = JSON.parse(draft.sections_order || "[]");
-        if (Array.isArray(arr) && arr.length) return arr.filter((k) => SECTION_META[k] && !SECTION_META[k].fixed);
+        if (Array.isArray(arr) && arr.length) return arr.filter((k) => {
+          const m = metaFor(k);
+          return m && !m.fixed;
+        });
       } catch {}
       return [...DEFAULT_ORDER];
+    }
+
+    function addCustomSection(type) {
+      const tpl = CUSTOM_TEMPLATES[type];
+      if (!tpl) return;
+      const list = getCustomSections();
+      const id = `custom_${Date.now().toString(36)}`;
+      const sec = { id, ...tpl.create() };
+      list.push(sec);
+      draft.custom_sections = JSON.stringify(list);
+      const order = getOrder();
+      order.push(id);
+      draft.sections_order = JSON.stringify(order);
+      pickingSection = false;
+      editingSection = id;
+      pushHistory();
+      renderSidebar();
+      sendPreview(`sec-${id}`);
+    }
+
+    function duplicateCustom(id, ev) {
+      ev.stopPropagation();
+      const list = getCustomSections();
+      const src = list.find((c) => c.id === id);
+      if (!src) return;
+      const newId = `custom_${Date.now().toString(36)}`;
+      list.push({ ...JSON.parse(JSON.stringify(src)), id: newId, title: `${src.title} copy` });
+      const order = getOrder();
+      const idx = order.indexOf(id);
+      order.splice(idx + 1, 0, newId);
+      draft.sections_order = JSON.stringify(order);
+      saveCustomSections(list, `sec-${newId}`);
+      renderSidebar();
+    }
+
+    function deleteCustom(id, ev) {
+      if (ev) ev.stopPropagation();
+      const list = getCustomSections().filter((c) => c.id !== id);
+      const order = getOrder().filter((k) => k !== id);
+      draft.sections_order = JSON.stringify(order);
+      if (editingSection === id) editingSection = null;
+      saveCustomSections(list);
+      renderSidebar();
+    }
+
+    function toggleCustomVisible(id, ev) {
+      ev.stopPropagation();
+      const list = getCustomSections();
+      const sec = list.find((c) => c.id === id);
+      if (!sec) return;
+      sec.visible = sec.visible === false;
+      saveCustomSections(list);
+      renderSidebar();
+    }
+
+    function updateCustomField(id, key, val) {
+      const list = getCustomSections();
+      const sec = list.find((c) => c.id === id);
+      if (!sec) return;
+      sec[key] = val;
+      saveCustomSections(list, `sec-${id}`);
+    }
+
+    function addCustomBlock(id, arrKey, obj) {
+      const list = getCustomSections();
+      const sec = list.find((c) => c.id === id);
+      if (!sec) return;
+      if (!Array.isArray(sec[arrKey])) sec[arrKey] = [];
+      sec[arrKey].push(obj);
+      saveCustomSections(list, `sec-${id}`);
+      renderSidebar();
+    }
+
+    function updateCustomBlock(id, arrKey, idx, field, val) {
+      const list = getCustomSections();
+      const sec = list.find((c) => c.id === id);
+      if (!sec || !sec[arrKey]?.[idx]) return;
+      sec[arrKey][idx][field] = val;
+      saveCustomSections(list, `sec-${id}`);
+    }
+
+    function removeCustomBlock(id, arrKey, idx) {
+      const list = getCustomSections();
+      const sec = list.find((c) => c.id === id);
+      if (!sec || !sec[arrKey]) return;
+      sec[arrKey].splice(idx, 1);
+      saveCustomSections(list, `sec-${id}`);
+      renderSidebar();
     }
 
     function pushHistory() {
@@ -262,7 +489,7 @@
       [order[i], order[j]] = [order[j], order[i]];
       draft.sections_order = JSON.stringify(order);
       pushHistory();
-      sendPreview(SECTION_META[id].anchor);
+      sendPreview(metaFor(id)?.anchor);
       renderSidebar();
     }
 
@@ -329,7 +556,128 @@
       return `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;margin:16px 0 8px;padding-top:12px;border-top:1px solid #eef0f2">${txt}</div>`;
     }
 
+    function renderCustomInspector(sec) {
+      const head = document.getElementById("sb-head");
+      const body = document.getElementById("sb-body");
+      head.innerHTML = `<button class="back-link" onclick="editingSection=null;renderSidebar()">← Sections</button><span>${esc(sec.title || sec.type)}</span>`;
+
+      const fText = (k, lbl, area = false) =>
+        area
+          ? `<div class="field"><label>${lbl}</label><textarea rows="3" oninput="updateCustomField('${sec.id}','${k}',this.value)">${esc(sec[k])}</textarea></div>`
+          : `<div class="field"><label>${lbl}</label><input value="${esc(sec[k])}" oninput="updateCustomField('${sec.id}','${k}',this.value)" /></div>`;
+      const fSel = (k, lbl, opts) =>
+        `<div class="field"><label>${lbl}</label><select onchange="updateCustomField('${sec.id}','${k}',this.value)">${opts.map(([v, l]) => `<option value="${v}" ${String(sec[k]) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
+
+      let html = `
+        <label class="field-toggle"><span>Show section</span><input type="checkbox" ${sec.visible !== false ? "checked" : ""} onchange="updateCustomField('${sec.id}','visible',this.checked)" /></label>
+        ${fText("title", "Section label (editor only)")}`;
+
+      if (sec.type !== "spacer") {
+        if (sec.type !== "callout_banner") {
+          html += fSel("theme", "Background style", [["white", "Pure White"], ["paper", "Soft Paper"], ["ocean", "Deep Ocean"]]);
+        }
+        if (sec.type === "rich_text" || sec.type === "feature_grid" || sec.type === "callout_banner") {
+          html += fSel("align", "Text alignment", [["left", "Left"], ["center", "Centered"]]);
+        }
+        if (sec.type !== "button_strip") {
+          html += fText("kicker", "Eyebrow kicker");
+        }
+        html += fText("heading", "Heading");
+        if (sec.type === "rich_text" || sec.type === "image_text" || sec.type === "feature_grid" || sec.type === "callout_banner") {
+          html += fText("body", "Body text", true);
+        }
+      }
+
+      if (sec.type === "image_text" || sec.type === "callout_banner") {
+        html += fText("imageUrl", "Photo URL");
+        if (sec.type === "image_text") html += fSel("imagePos", "Image position", [["left", "Left"], ["right", "Right"]]);
+        if (sec.type === "callout_banner") {
+          html += `<div class="field"><label>Overlay darkness (${Math.round((sec.overlay ?? 0.55) * 100)}%)</label><input type="range" min="0" max="0.9" step="0.05" value="${sec.overlay ?? 0.55}" oninput="updateCustomField('${sec.id}','overlay',Number(this.value))" /></div>`;
+        }
+      }
+
+      if (sec.type === "feature_grid") {
+        html += fSel("cols", "Columns", [["2", "2 Columns"], ["3", "3 Columns"], ["4", "4 Columns"]]);
+        html += subHeading("Feature Cards");
+        (sec.items || []).forEach((it, i) => {
+          html += `<div class="block-card">
+            <div class="block-head"><span>Card ${i + 1}</span><button class="mini-btn danger" onclick="removeCustomBlock('${sec.id}','items',${i})">✕</button></div>
+            <div class="field"><label>Title</label><input value="${esc(it.title)}" oninput="updateCustomBlock('${sec.id}','items',${i},'title',this.value)" /></div>
+            <div class="field" style="margin-bottom:0"><label>Description</label><textarea rows="2" oninput="updateCustomBlock('${sec.id}','items',${i},'desc',this.value)">${esc(it.desc)}</textarea></div>
+          </div>`;
+        });
+        html += `<button class="add-sec-btn" onclick='addCustomBlock("${sec.id}","items",{title:"New Feature",desc:"Describe this benefit clearly."})'>+ Add feature card</button>`;
+      }
+
+      if (sec.type === "faq") {
+        html += subHeading("FAQ Items");
+        (sec.items || []).forEach((it, i) => {
+          html += `<div class="block-card">
+            <div class="block-head"><span>Question ${i + 1}</span><button class="mini-btn danger" onclick="removeCustomBlock('${sec.id}','items',${i})">✕</button></div>
+            <div class="field"><label>Question</label><input value="${esc(it.q)}" oninput="updateCustomBlock('${sec.id}','items',${i},'q',this.value)" /></div>
+            <div class="field" style="margin-bottom:0"><label>Answer</label><textarea rows="2" oninput="updateCustomBlock('${sec.id}','items',${i},'a',this.value)">${esc(it.a)}</textarea></div>
+          </div>`;
+        });
+        html += `<button class="add-sec-btn" onclick='addCustomBlock("${sec.id}","items",{q:"New question?",a:"Clear, helpful answer."})'>+ Add FAQ item</button>`;
+      }
+
+      if (sec.type === "testimonials") {
+        html += subHeading("Customer Reviews");
+        (sec.items || []).forEach((it, i) => {
+          html += `<div class="block-card">
+            <div class="block-head"><span>Review ${i + 1}</span><button class="mini-btn danger" onclick="removeCustomBlock('${sec.id}','items',${i})">✕</button></div>
+            <div class="field"><label>Quote</label><textarea rows="2" oninput="updateCustomBlock('${sec.id}','items',${i},'quote',this.value)">${esc(it.quote)}</textarea></div>
+            <div class="field"><label>Name</label><input value="${esc(it.author)}" oninput="updateCustomBlock('${sec.id}','items',${i},'author',this.value)" /></div>
+            <div class="field" style="margin-bottom:0"><label>City / Label</label><input value="${esc(it.role)}" oninput="updateCustomBlock('${sec.id}','items',${i},'role',this.value)" /></div>
+          </div>`;
+        });
+        html += `<button class="add-sec-btn" onclick='addCustomBlock("${sec.id}","items",{quote:"Effortless water every morning.",author:"Customer Name",role:"India"})'>+ Add review</button>`;
+      }
+
+      if (sec.type === "spacer") {
+        html += fSel("theme", "Background", [["white", "Pure White"], ["paper", "Soft Paper"], ["ocean", "Deep Ocean"]]);
+        html += `<div class="field"><label>Height (${sec.height ?? 64}px)</label><input type="range" min="16" max="180" step="8" value="${sec.height ?? 64}" oninput="updateCustomField('${sec.id}','height',Number(this.value));this.previousElementSibling.textContent='Height ('+this.value+'px)'" /></div>`;
+        html += `<label class="field-toggle"><span>Show hairline divider</span><input type="checkbox" ${sec.showLine ? "checked" : ""} onchange="updateCustomField('${sec.id}','showLine',this.checked)" /></label>`;
+      }
+
+      if (["rich_text", "image_text", "feature_grid", "callout_banner", "button_strip"].includes(sec.type)) {
+        html += subHeading("Buttons");
+        (sec.buttons || []).forEach((b, i) => {
+          html += `<div class="block-card">
+            <div class="block-head"><span>Button ${i + 1}</span><button class="mini-btn danger" onclick="removeCustomBlock('${sec.id}','buttons',${i})">✕</button></div>
+            <div class="field"><label>Label</label><input value="${esc(b.label)}" oninput="updateCustomBlock('${sec.id}','buttons',${i},'label',this.value)" /></div>
+            <div class="field"><label>Link URL</label><input value="${esc(b.href)}" oninput="updateCustomBlock('${sec.id}','buttons',${i},'href',this.value)" /></div>
+            <div class="field" style="margin-bottom:0"><label>Style</label><select onchange="updateCustomBlock('${sec.id}','buttons',${i},'style',this.value)">
+              <option value="dark" ${b.style === "dark" ? "selected" : ""}>Solid Dark</option>
+              <option value="outline" ${b.style === "outline" ? "selected" : ""}>Outline</option>
+              <option value="light" ${b.style === "light" ? "selected" : ""}>Solid Light</option>
+            </select></div>
+          </div>`;
+        });
+        html += `<button class="add-sec-btn" onclick='addCustomBlock("${sec.id}","buttons",{label:"New Button",href:"#collection",style:"dark"})'>+ Add button</button>`;
+      }
+
+      html += `<div style="margin-top:18px;padding-top:14px;border-top:1px solid #e1e3e5;display:flex;gap:8px">
+        <button class="btn" style="flex:1" onclick="duplicateCustom('${sec.id}', event)">Duplicate</button>
+        <button class="btn" style="flex:1;color:#dc2626;border-color:#fecaca" onclick="deleteCustom('${sec.id}', event)">Remove section</button>
+      </div>`;
+
+      body.innerHTML = html;
+      sendPreview(`sec-${sec.id}`);
+    }
+
+    function renderSectionPicker() {
+      const head = document.getElementById("sb-head");
+      const body = document.getElementById("sb-body");
+      head.innerHTML = `<button class="back-link" onclick="pickingSection=false;renderSidebar()">← Sections</button><span>Add section</span>`;
+      body.innerHTML = `<div class="picker-grid">${Object.entries(CUSTOM_TEMPLATES)
+        .map(([k, t]) => `<button class="picker-item" onclick="addCustomSection('${k}')"><strong>+ ${t.label}</strong><span>${t.desc}</span></button>`)
+        .join("")}</div>`;
+    }
+
     function renderInspector(id) {
+      const cs = getCustomById(id);
+      if (cs) return renderCustomInspector(cs);
       const m = SECTION_META[id];
       const head = document.getElementById("sb-head");
       head.innerHTML = `<button class="back-link" onclick="editingSection=null;renderSidebar()">← Sections</button><span>${m.label}</span>`;
@@ -475,23 +823,27 @@
         return;
       }
 
+      if (pickingSection) return renderSectionPicker();
       if (editingSection) return renderInspector(editingSection);
 
-      head.innerHTML = `<span>Home page</span><span style="font-size:11px;color:#6d7175">Reorder or edit</span>`;
+      head.innerHTML = `<span>Home page</span><span style="font-size:11px;color:#6d7175">Reorder or add</span>`;
       const order = getOrder();
       const row = (id, idx, total) => {
-        const m = SECTION_META[id];
-        const hidden = m.toggle && draft[m.toggle] === "0";
+        const m = metaFor(id);
+        if (!m) return "";
+        const cs = m.custom ? getCustomById(id) : null;
+        const hidden = cs ? cs.visible === false : (m.toggle && draft[m.toggle] === "0");
         return `
           <div class="sec-row ${hidden ? "hidden-sec" : ""}" onclick="editingSection='${id}';renderSidebar()">
             <div class="sec-left">
               <span class="sec-grip">${m.fixed ? "·" : "⋮⋮"}</span>
-              <span>${m.label}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.label)}</span>
             </div>
             <div class="sec-actions">
               ${!m.fixed ? `<button class="mini-btn" title="Move up" ${idx === 0 ? "disabled" : ""} onclick="moveSec('${id}', -1, event)">↑</button>` : ""}
               ${!m.fixed ? `<button class="mini-btn" title="Move down" ${idx === total - 1 ? "disabled" : ""} onclick="moveSec('${id}', 1, event)">↓</button>` : ""}
-              ${m.toggle ? `<button class="mini-btn" title="${hidden ? "Show" : "Hide"}" onclick="toggleSec('${id}', event)">${hidden ? "◌" : "●"}</button>` : ""}
+              ${cs ? `<button class="mini-btn" title="${hidden ? "Show" : "Hide"}" onclick="toggleCustomVisible('${id}', event)">${hidden ? "◌" : "●"}</button>` : (m.toggle ? `<button class="mini-btn" title="${hidden ? "Show" : "Hide"}" onclick="toggleSec('${id}', event)">${hidden ? "◌" : "●"}</button>` : "")}
+              ${cs ? `<button class="mini-btn danger" title="Remove" onclick="deleteCustom('${id}', event)">✕</button>` : ""}
               <span style="color:#9ca3af;font-size:15px;padding-left:2px" title="Edit section settings">›</span>
             </div>
           </div>`;
@@ -504,6 +856,7 @@
         row("hero", 0, 1) +
         `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;padding:12px 8px 6px">Template Sections</div>` +
         order.map((id, idx) => row(id, idx, order.length)).join("") +
+        `<button class="add-sec-btn" onclick="pickingSection=true;renderSidebar()">+ Add section</button>` +
         `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;padding:12px 8px 6px">Footer</div>` +
         row("footer", 0, 1);
     }
