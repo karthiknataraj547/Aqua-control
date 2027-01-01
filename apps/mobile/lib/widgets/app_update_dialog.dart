@@ -45,62 +45,47 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
     super.dispose();
   }
 
-  String _mb(int bytes) =>
-      bytes > 0 ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB' : '—';
-
   @override
   Widget build(BuildContext context) {
     final info = widget.info;
     return PopScope(
       canPop: !info.mandatoryUpdate && !_updater.isBusy,
       child: AlertDialog(
-        backgroundColor: AquaTheme.surface,
+        backgroundColor: AquaTheme.surfaceSolid,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: AquaTheme.borderAmber),
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AquaTheme.borderWater),
         ),
         title: Row(
           children: [
-            const Icon(Icons.system_update_rounded, color: AquaTheme.amber),
+            const Icon(Icons.system_update_rounded, color: AquaTheme.water),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                info.mandatoryUpdate
-                    ? 'Required Update Available'
-                    : 'Update Available',
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                info.mandatoryUpdate ? 'Required Update' : 'Update Available',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
             ),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'v${info.currentVersion}  →  v${info.latestVersion} (build ${info.buildNumber})',
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                color: AquaTheme.amberBright,
-                fontWeight: FontWeight.w700,
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AquaTheme.canvasDeep,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AquaTheme.border),
               ),
-            ),
-            if (info.sizeBytes > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  'Download size: ${_mb(info.sizeBytes)}',
-                  style: const TextStyle(
-                      fontSize: 11, color: AquaTheme.textMuted),
-                ),
+              child: Column(
+                children: [
+                  _row('Installed', 'v${info.currentVersion}'),
+                  const SizedBox(height: 6),
+                  _row('Available', 'v${info.latestVersion} (${info.buildNumber})'),
+                ],
               ),
-            const SizedBox(height: 12),
-            Text(
-              info.changelog,
-              style: const TextStyle(
-                  fontSize: 13, color: AquaTheme.textSecondary, height: 1.4),
             ),
             if (_updater.isBusy) ...[
               const SizedBox(height: 14),
@@ -112,19 +97,19 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                       : (_updater.totalBytes > 0 ? _updater.progress : null),
                   minHeight: 7,
                   backgroundColor: AquaTheme.surfaceElevated,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(AquaTheme.amber),
+                  valueColor: const AlwaysStoppedAnimation<Color>(AquaTheme.water),
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 _updater.state == UpdateDownloadState.verifying
-                    ? 'Verifying SHA-256 checksum…'
-                    : '${(_updater.progress * 100).toStringAsFixed(0)}%  ·  ${_mb(_updater.receivedBytes)} / ${_mb(_updater.totalBytes)}',
+                    ? 'Verifying package…'
+                    : '${(_updater.progress * 100).toStringAsFixed(0)}%',
                 style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    color: AquaTheme.amberBright),
+                  fontFamily: 'monospace',
+                  fontSize: 11.5,
+                  color: AquaTheme.aquaBright,
+                ),
               ),
             ],
             if (_updater.errorMessage != null && !_updater.isBusy) ...[
@@ -140,7 +125,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                 style: TextStyle(
                   fontSize: 11.5,
                   color: _updater.state == UpdateDownloadState.permissionRequired
-                      ? AquaTheme.amber
+                      ? AquaTheme.warn
                       : AquaTheme.ok,
                 ),
               ),
@@ -148,8 +133,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           ],
         ),
         actions: [
-          if (_updater.isBusy &&
-              _updater.state == UpdateDownloadState.downloading)
+          if (_updater.isBusy && _updater.state == UpdateDownloadState.downloading)
             TextButton(
               onPressed: _updater.cancelDownload,
               child: const Text('Cancel'),
@@ -169,28 +153,43 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                 shape: const StadiumBorder(),
               ),
               icon: const Icon(Icons.install_mobile_rounded, size: 18),
-              label: const Text('Install APK',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+              label: const Text('Install Update', style: TextStyle(fontWeight: FontWeight.w800)),
               onPressed: _updater.installDownloadedApk,
             )
           else
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AquaTheme.amber,
+                backgroundColor: AquaTheme.water,
                 foregroundColor: AquaTheme.canvasDeep,
                 shape: const StadiumBorder(),
               ),
               icon: const Icon(Icons.download_rounded, size: 18),
               label: Text(
                 _updater.isBusy ? 'Downloading…' : 'Download & Install',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
-              onPressed: _updater.isBusy
-                  ? null
-                  : () => _updater.downloadAndInstall(info),
+              onPressed: _updater.isBusy ? null : () => _updater.downloadAndInstall(info),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _row(String k, String v) {
+    return Row(
+      children: [
+        Text(k, style: const TextStyle(fontSize: 12.5, color: AquaTheme.textSecondary)),
+        const Spacer(),
+        Text(
+          v,
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AquaTheme.textPrimary,
+          ),
+        ),
+      ],
     );
   }
 }

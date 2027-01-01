@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../core/config/app_config.dart';
 import '../core/models/models.dart';
-import '../core/services/app_update_service.dart';
 import '../core/services/api_service.dart';
+import '../core/services/app_update_service.dart';
 import '../core/theme/aqua_theme.dart';
 
-/// Complete App Update & APK Download Engine card for the Settings tab.
-/// Supports live version checking, real progress download, SHA-256 verification,
-/// Android installer launch, permission prompt handling, and browser fallback.
+/// Clean App Update card showing ONLY version/build numbers and a Check Updates button.
+/// Download & Install is shown strictly when a newer build is available — never redownloads
+/// when up to date, and exposes zero external links.
 class AppUpdateCard extends StatefulWidget {
   final ApiService api;
 
@@ -22,13 +22,13 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
   final AppUpdateService _updater = AppUpdateService();
   AppVersionInfo? _info;
   bool _checking = false;
+  bool _checkedOnce = false;
   String? _checkError;
 
   @override
   void initState() {
     super.initState();
     _updater.addListener(_onUpdaterChanged);
-    _checkForUpdates();
   }
 
   void _onUpdaterChanged() {
@@ -54,21 +54,23 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
       if (mounted) {
         setState(() {
           _info = info;
+          _checkedOnce = true;
           _checking = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
           _checking = false;
-          _checkError = e.toString().replaceFirst('Exception: ', '');
+          _checkedOnce = true;
+          _checkError = 'Could not check for updates right now.';
         });
       }
     }
   }
 
   String _formatBytes(int bytes) {
-    if (bytes <= 0) return '—';
+    if (bytes <= 0) return '';
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
@@ -76,32 +78,28 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
   Widget build(BuildContext context) {
     final info = _info;
     final updateAvailable = info?.updateAvailable == true;
-    final mandatory = info?.mandatoryUpdate == true;
 
-    Color badgeColor = AquaTheme.ok;
-    String badgeLabel = 'UP TO DATE';
+    Color badgeColor = AquaTheme.textSecondary;
+    String badgeLabel = 'CHECK';
     if (_checking) {
-      badgeColor = AquaTheme.textSecondary;
+      badgeColor = AquaTheme.water;
       badgeLabel = 'CHECKING';
     } else if (_checkError != null) {
       badgeColor = AquaTheme.danger;
-      badgeLabel = 'OFFLINE';
-    } else if (mandatory) {
-      badgeColor = AquaTheme.danger;
-      badgeLabel = 'REQUIRED';
+      badgeLabel = 'ERROR';
     } else if (updateAvailable) {
-      badgeColor = AquaTheme.amber;
-      badgeLabel = 'UPDATE READY';
+      badgeColor = AquaTheme.water;
+      badgeLabel = 'NEW BUILD';
+    } else if (_checkedOnce) {
+      badgeColor = AquaTheme.ok;
+      badgeLabel = 'UP TO DATE';
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AquaTheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: updateAvailable ? AquaTheme.borderAmber : AquaTheme.border,
-        ),
+      padding: const EdgeInsets.all(18),
+      decoration: AquaTheme.glassCard(
+        radius: 22,
+        borderColor: updateAvailable ? AquaTheme.borderWater : AquaTheme.border,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,21 +108,21 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
             children: [
               const Expanded(
                 child: Text(
-                  'APP UPDATE ENGINE',
+                  'APP UPDATE',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 10.5,
                     letterSpacing: 2.0,
-                    color: AquaTheme.amber,
+                    color: AquaTheme.aquaBright,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: badgeColor.withValues(alpha: 0.45)),
+                  border: Border.all(color: badgeColor.withValues(alpha: 0.4)),
                 ),
                 child: Text(
                   badgeLabel,
@@ -140,11 +138,11 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
           ),
           const SizedBox(height: 12),
 
-          // Version grid
+          // Strictly Version & Build Numbers only
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: AquaTheme.canvasDeep,
+              color: AquaTheme.canvasDeep.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AquaTheme.border),
             ),
@@ -152,55 +150,37 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
               children: [
                 _metaRow('Installed Version', 'v${AppConfig.appVersion}'),
                 const SizedBox(height: 6),
-                _metaRow(
-                  'Latest Release',
-                  info != null
-                      ? 'v${info.latestVersion} (build ${info.buildNumber})'
-                      : (_checking ? 'Checking…' : 'Unavailable'),
-                ),
-                if (info != null) ...[
+                _metaRow('Installed Build', '${AppConfig.appBuildNumber}'),
+                if (_checkedOnce && info != null) ...[
+                  const Divider(color: AquaTheme.border, height: 18),
+                  _metaRow('Latest Version', 'v${info.latestVersion}'),
                   const SizedBox(height: 6),
-                  _metaRow('Min Supported', 'v${info.minSupportedVersion}'),
-                  if (info.sizeBytes > 0) ...[
-                    const SizedBox(height: 6),
-                    _metaRow('Package Size', _formatBytes(info.sizeBytes)),
-                  ],
-                  if (info.sha256Checksum != null &&
-                      info.sha256Checksum!.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    _metaRow(
-                      'SHA-256',
-                      '${info.sha256Checksum!.substring(0, info.sha256Checksum!.length.clamp(0, 14))}…',
-                    ),
-                  ],
+                  _metaRow('Latest Build', '${info.buildNumber}'),
                 ],
               ],
             ),
           ),
 
-          if (info != null && info.changelog.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              info.changelog,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AquaTheme.textSecondary,
-                height: 1.4,
-              ),
-            ),
-          ],
-
-          // Check error banner (never pretend we are up to date on failure!)
           if (_checkError != null) ...[
             const SizedBox(height: 10),
-            _banner(
-              color: AquaTheme.danger,
-              icon: Icons.cloud_off_rounded,
-              text: 'Unable to check updates: $_checkError',
+            Text(
+              _checkError!,
+              style: const TextStyle(color: AquaTheme.danger, fontSize: 12),
+            ),
+          ] else if (_checkedOnce && info != null && !updateAvailable) ...[
+            const SizedBox(height: 10),
+            const Row(
+              children: [
+                Icon(Icons.verified_rounded, color: AquaTheme.ok, size: 15),
+                SizedBox(width: 6),
+                Text(
+                  'Latest version is already installed.',
+                  style: TextStyle(color: AquaTheme.ok, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ],
             ),
           ],
 
-          // Live download progress & status
           if (_updater.isBusy) ...[
             const SizedBox(height: 12),
             ClipRRect(
@@ -209,9 +189,9 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
                 value: _updater.state == UpdateDownloadState.verifying
                     ? null
                     : (_updater.totalBytes > 0 ? _updater.progress : null),
-                minHeight: 8,
+                minHeight: 7,
                 backgroundColor: AquaTheme.surfaceElevated,
-                valueColor: const AlwaysStoppedAnimation<Color>(AquaTheme.amber),
+                valueColor: const AlwaysStoppedAnimation<Color>(AquaTheme.water),
               ),
             ),
             const SizedBox(height: 6),
@@ -220,12 +200,12 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
                 Expanded(
                   child: Text(
                     _updater.state == UpdateDownloadState.verifying
-                        ? 'Verifying SHA-256 integrity…'
-                        : '${(_updater.progress * 100).toStringAsFixed(0)}%  ·  ${_formatBytes(_updater.receivedBytes)} / ${_formatBytes(_updater.totalBytes)}',
+                        ? 'Verifying package…'
+                        : '${(_updater.progress * 100).toStringAsFixed(0)}%  ${_formatBytes(_updater.receivedBytes)}',
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11,
-                      color: AquaTheme.amberBright,
+                      color: AquaTheme.aquaBright,
                     ),
                   ),
                 ),
@@ -240,28 +220,27 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
 
           if (_updater.errorMessage != null && !_updater.isBusy) ...[
             const SizedBox(height: 10),
-            _banner(
-              color: AquaTheme.danger,
-              icon: Icons.error_outline_rounded,
-              text: _updater.errorMessage!,
+            Text(
+              _updater.errorMessage!,
+              style: const TextStyle(color: AquaTheme.danger, fontSize: 11.5),
             ),
-          ] else if (_updater.statusMessage != null && !_updater.isBusy) ...[
+          ] else if (_updater.statusMessage != null && !_updater.isBusy && updateAvailable) ...[
             const SizedBox(height: 10),
-            _banner(
-              color: _updater.state == UpdateDownloadState.permissionRequired
-                  ? AquaTheme.amber
-                  : AquaTheme.ok,
-              icon: _updater.state == UpdateDownloadState.permissionRequired
-                  ? Icons.security_rounded
-                  : Icons.check_circle_outline_rounded,
-              text: _updater.statusMessage!,
+            Text(
+              _updater.statusMessage!,
+              style: TextStyle(
+                color: _updater.state == UpdateDownloadState.permissionRequired
+                    ? AquaTheme.amber
+                    : AquaTheme.ok,
+                fontSize: 11.5,
+              ),
             ),
           ],
 
           const SizedBox(height: 12),
 
-          // Primary download / install action
-          if (info != null && info.storeUrl.isNotEmpty) ...[
+          // Download ONLY when a strictly newer build is available
+          if (updateAvailable && info != null) ...[
             if (_updater.downloadedApkPath != null &&
                 (_updater.state == UpdateDownloadState.readyToInstall ||
                     _updater.state == UpdateDownloadState.permissionRequired))
@@ -271,12 +250,11 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AquaTheme.ok,
                     foregroundColor: AquaTheme.canvasDeep,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
+                    shape: const StadiumBorder(),
                   ),
                   icon: const Icon(Icons.install_mobile_rounded, size: 18),
                   label: const Text(
-                    'Install Downloaded APK',
+                    'Install Update',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   onPressed: _updater.installDownloadedApk,
@@ -287,27 +265,15 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: updateAvailable
-                        ? AquaTheme.amber
-                        : AquaTheme.surfaceElevated,
-                    foregroundColor: updateAvailable
-                        ? AquaTheme.canvasDeep
-                        : AquaTheme.amberBright,
-                    side: updateAvailable
-                        ? null
-                        : const BorderSide(color: AquaTheme.borderAmber),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
+                    backgroundColor: AquaTheme.water,
+                    foregroundColor: AquaTheme.canvasDeep,
+                    shape: const StadiumBorder(),
                   ),
                   icon: const Icon(Icons.download_rounded, size: 18),
                   label: Text(
                     _updater.isBusy
-                        ? 'Downloading Update…'
-                        : mandatory
-                            ? 'Download Required Update (v${info.latestVersion})'
-                            : updateAvailable
-                                ? 'Download & Install v${info.latestVersion}'
-                                : 'Download / Reinstall Latest APK',
+                        ? 'Downloading…'
+                        : 'Download v${info.latestVersion} (${info.buildNumber})',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   onPressed: _updater.isBusy
@@ -318,32 +284,19 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
             const SizedBox(height: 8),
           ],
 
-          // Secondary row: Check for Updates + Open in Browser
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed:
-                      (_checking || _updater.isBusy) ? null : _checkForUpdates,
-                  icon: _checking
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 16),
-                  label: Text(_checking ? 'Checking…' : 'Check for Updates'),
-                ),
-              ),
-              if (info != null && info.storeUrl.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: () => _updater.openInBrowser(info.storeUrl),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                  label: const Text('Browser'),
-                ),
-              ],
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: (_checking || _updater.isBusy) ? null : _checkForUpdates,
+              icon: _checking
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AquaTheme.water),
+                    )
+                  : const Icon(Icons.refresh_rounded, size: 16),
+              label: Text(_checking ? 'Checking…' : 'Check updates'),
+            ),
           ),
         ],
       ),
@@ -362,39 +315,12 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
           value,
           style: const TextStyle(
             fontFamily: 'monospace',
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AquaTheme.textPrimary,
           ),
         ),
       ],
-    );
-  }
-
-  Widget _banner({
-    required Color color,
-    required IconData icon,
-    required String text,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(color: color, fontSize: 11.5, height: 1.35),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

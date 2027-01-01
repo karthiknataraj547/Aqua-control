@@ -125,11 +125,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.3) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 18`).run();
+  // Keep only the current release (1.5.4) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 19`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.3', 'android', '1.5.3', 18, '1.5.3', 0, 'Fixed Google Sign-In OAuth code 10 by using the Web application Client ID (AquaControl Backend) as serverClientId and backend audience.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.3/AquaControl-v1.5.3.apk', '3c5cd54959bded2eecf2bb7de68d8c2733206cf6d17d3fa412ea592d35d879d2', 53055311, 1)`
+     VALUES ('rel-android-1.5.4', 'android', '1.5.4', 19, '1.5.4', 0, '3D water-theme UI redesign, floating pill navigation bar, permanent account deletion, profile details with old-to-new password change, and minimal login update checker.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.4/AquaControl-v1.5.4.apk', '642048764f9c1f5d112a7c94212e028a144524596c3767c5f87c7c8c14958295', 18881725, 1)`
   ).run();
 
   schemaReady = true;
@@ -170,6 +170,23 @@ function setSessionCookie(token: string, maxAgeSec = SESSION_TTL_SEC): string {
 
 function clearSessionCookie(): string {
   return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
+async function getCustomerSession(req: Request, env: Env): Promise<{
+  customerId: string;
+  tokenHash: string;
+} | null> {
+  const authHdr = req.headers.get("authorization") ?? "";
+  const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+  if (!bearer) return null;
+  const th = await sha256Hex(bearer);
+  const sess = await env.DB.prepare(
+    `SELECT customer_id, expires_at FROM customer_sessions WHERE token_hash = ?`
+  )
+    .bind(th)
+    .first<{ customer_id: string; expires_at: number }>();
+  if (!sess || sess.expires_at < Math.floor(Date.now() / 1000)) return null;
+  return { customerId: sess.customer_id, tokenHash: th };
 }
 
 async function getAdminSession(req: Request, env: Env): Promise<{
@@ -347,6 +364,120 @@ export default {
           user: { id: user.id, email: user.email, full_name: user.full_name, role: "user" },
           expiresAt: new Date(exp * 1000).toISOString(),
         });
+      }
+
+      // ─────────────────────────────────────────────────────────────────────
+      // Customer Profile, Change Password & Permanent Account Deletion (D1)
+      // ─────────────────────────────────────────────────────────────────────
+      if (pathname === "/api/users/me" && method === "GET") {
+        const sess = await getCustomerSession(req, env);
+        if (!sess) return json({ error: "Unauthorized" }, 401);
+        const user = await env.DB.prepare(
+          `SELECT id, full_name, email, mobile_number, avatar_url, password_hash, google_sub, status, created_at
+           FROM customers WHERE id = ?`
+        )
+          .bind(sess.customerId)
+          .first<{
+            id: string;
+            full_name: string;
+            email: string | null;
+            mobile_number: string | null;
+            avatar_url: string | null;
+            password_hash: string | null;
+            google_sub: string | null;
+            status: string;
+            created_at: string;
+          }>();
+        if (!user) return json({ error: "Account not found" }, 404);
+        return json({
+          user: {
+            id: user.id,
+            full_name: user.full_name,
+            email: user.email ?? "",
+            mobile_number: user.mobile_number ?? "",
+            avatar_url: user.avatar_url,
+            has_password: Boolean(user.password_hash),
+            auth_provider: user.google_sub && user.password_hash
+              ? "email+google"
+              : user.google_sub
+              ? "google"
+              : "email",
+            created_at: user.created_at,
+          },
+        });
+      }
+
+      if (pathname === "/api/auth/change-password" && method === "POST") {
+        const sess = await getCustomerSession(req, env);
+        if (!sess) return json({ error: "Unauthorized" }, 401);
+        const body = (await req.json().catch(() => ({}))) as {
+          oldPassword?: string;
+          newPassword?: string;
+        };
+        const oldPassword = String(body.oldPassword ?? "");
+        const newPassword = String(body.newPassword ?? "");
+        if (!oldPassword || newPassword.length < 8) {
+          return json({ error: "Enter your current password and a new password (min 8 characters)." }, 400);
+        }
+        if (oldPassword === newPassword) {
+          return json({ error: "New password must be different from your current password." }, 400);
+        }
+        const user = await env.DB.prepare(
+          `SELECT id, email, password_hash FROM customers WHERE id = ?`
+        )
+          .bind(sess.customerId)
+          .first<{ id: string; email: string | null; password_hash: string | null }>();
+        if (!user) return json({ error: "Account not found." }, 404);
+        if (!user.password_hash) {
+          return json({ error: "This account signs in with Google and has no password to change." }, 400);
+        }
+        if (!(await verifyPassword(oldPassword, user.password_hash))) {
+          return json({ error: "Current password is incorrect." }, 401);
+        }
+        const nextHash = await hashPassword(newPassword);
+        await env.DB.prepare(`UPDATE customers SET password_hash = ? WHERE id = ?`)
+          .bind(nextHash, user.id)
+          .run();
+        // Invalidate all other sessions while keeping the caller signed in
+        await env.DB.prepare(
+          `DELETE FROM customer_sessions WHERE customer_id = ? AND token_hash <> ?`
+        )
+          .bind(user.id, sess.tokenHash)
+          .run();
+        await writeAudit(env, user.email, "mobile.password_changed", user.id, "Old password verified");
+        return json({ ok: true, message: "Password updated successfully." });
+      }
+
+      if (pathname === "/api/users/me" && method === "DELETE") {
+        const sess = await getCustomerSession(req, env);
+        if (!sess) return json({ error: "Unauthorized" }, 401);
+
+        const customerId = sess.customerId;
+        // Manually cascade deletions in D1 so zero orphaned user/device/telemetry rows remain
+        const devRows = await env.DB.prepare(`SELECT id FROM devices WHERE customer_id = ?`)
+          .bind(customerId)
+          .all<{ id: string }>();
+
+        for (const d of devRows.results) {
+          await env.DB.prepare(`DELETE FROM telemetry WHERE device_id = ?`).bind(d.id).run();
+          await env.DB.prepare(`DELETE FROM alerts WHERE device_id = ?`).bind(d.id).run();
+        }
+        await env.DB.prepare(`DELETE FROM devices WHERE customer_id = ?`).bind(customerId).run();
+        await env.DB.prepare(`DELETE FROM customer_sessions WHERE customer_id = ?`).bind(customerId).run();
+        await env.DB.prepare(`DELETE FROM customers WHERE id = ?`).bind(customerId).run();
+        await writeAudit(env, null, "mobile.account_deleted", customerId, "Customer & owned data permanently purged");
+
+        return json({ ok: true, deleted: true });
+      }
+
+      if (pathname === "/api/auth/logout" && method === "POST") {
+        const sess = await getCustomerSession(req, env);
+        if (sess) {
+          await env.DB.prepare(`DELETE FROM customer_sessions WHERE token_hash = ?`)
+            .bind(sess.tokenHash)
+            .run();
+        }
+        return json({ ok: true });
       }
 
       if (pathname === "/api/devices" && method === "GET") {
@@ -597,6 +728,8 @@ export default {
       if (pathname === "/api/app-version" && method === "GET") {
         const platform = url.searchParams.get("platform") === "ios" ? "ios" : "android";
         const currentVersion = url.searchParams.get("currentVersion") ?? "1.0.0";
+        const currentBuildRaw = parseInt(url.searchParams.get("currentBuild") ?? "", 10);
+        const hasBuildParam = Number.isFinite(currentBuildRaw) && currentBuildRaw > 0;
         const latest = await env.DB.prepare(
           `SELECT * FROM app_releases WHERE platform = ? AND is_active = 1
            ORDER BY build_number DESC, published_at DESC LIMIT 1`
@@ -617,19 +750,23 @@ export default {
           return json({
             platform,
             currentVersion,
-            latestVersion: "1.5.3",
-            buildNumber: 18,
-            minSupportedVersion: "1.5.3",
-            updateAvailable: compareSemver(currentVersion, "1.5.3") < 0,
+            latestVersion: "1.5.4",
+            buildNumber: 19,
+            minSupportedVersion: "1.5.4",
+            updateAvailable: hasBuildParam
+              ? currentBuildRaw < 19
+              : compareSemver(currentVersion, "1.5.4") < 0,
             mandatoryUpdate: false,
-            changelog: "Fixed Google Sign-In OAuth code 10 by using the Web application Client ID (AquaControl Backend).",
-            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.3/AquaControl-v1.5.3.apk",
-            sha256Checksum: "3c5cd54959bded2eecf2bb7de68d8c2733206cf6d17d3fa412ea592d35d879d2",
-            sizeBytes: 53055311,
+            changelog: "3D water-theme UI redesign, floating pill navigation bar, permanent account deletion, profile details with old-to-new password change, and minimal login update checker.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.4/AquaControl-v1.5.4.apk",
+            sha256Checksum: "642048764f9c1f5d112a7c94212e028a144524596c3767c5f87c7c8c14958295",
+            sizeBytes: 18881725,
           });
         }
 
-        const updateAvailable = compareSemver(currentVersion, latest.version) < 0;
+        const updateAvailable = hasBuildParam
+          ? currentBuildRaw < latest.build_number
+          : compareSemver(currentVersion, latest.version) < 0;
         const belowMin = compareSemver(currentVersion, latest.min_supported_version) < 0;
         return json({
           platform,

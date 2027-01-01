@@ -27,16 +27,14 @@ class PumpControlCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AquaTheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: estop
-              ? AquaTheme.danger.withValues(alpha: 0.6)
-              : running
-                  ? AquaTheme.borderAmber
-                  : AquaTheme.border,
-        ),
+      decoration: AquaTheme.glassCard(
+        radius: 24,
+        highlighted: running && !estop,
+        borderColor: estop
+            ? AquaTheme.danger.withValues(alpha: 0.65)
+            : running
+                ? AquaTheme.borderWater
+                : AquaTheme.border,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,22 +42,39 @@ class PumpControlCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: (estop ? AquaTheme.danger : running ? AquaTheme.amber : AquaTheme.surfaceElevated)
-                      .withValues(alpha: 0.2),
+                  gradient: running && !estop
+                      ? const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [AquaTheme.water, AquaTheme.waterDeep],
+                        )
+                      : null,
+                  color: running && !estop
+                      ? null
+                      : (estop ? AquaTheme.danger : AquaTheme.surfaceElevated)
+                          .withValues(alpha: estop ? 0.2 : 0.85),
                   border: Border.all(
-                    color: estop ? AquaTheme.danger : running ? AquaTheme.amber : AquaTheme.border,
+                    color: estop
+                        ? AquaTheme.danger
+                        : running
+                            ? AquaTheme.aquaBright
+                            : AquaTheme.borderStrong,
                   ),
                 ),
                 child: Icon(
                   Icons.power_settings_new_rounded,
-                  color: estop ? AquaTheme.danger : running ? AquaTheme.amberBright : AquaTheme.textSecondary,
+                  color: estop
+                      ? AquaTheme.danger
+                      : running
+                          ? AquaTheme.canvasDeep
+                          : AquaTheme.textSecondary,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,21 +86,22 @@ class PumpControlCard extends StatelessWidget {
                               ? 'Pump Running'
                               : 'Pump Stopped',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         color: estop ? AquaTheme.danger : AquaTheme.textPrimary,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      'Mode: ${device.pumpMode == PumpMode.auto ? 'Automatic' : 'Manual'} · ${device.runningDurationSec ~/ 60} min total',
-                      style: const TextStyle(fontSize: 11, color: AquaTheme.textSecondary),
+                      '${device.pumpMode == PumpMode.auto ? 'Automatic' : 'Manual'} mode · ${device.runningDurationSec ~/ 60} min total',
+                      style: const TextStyle(fontSize: 11.5, color: AquaTheme.textSecondary),
                     ),
                   ],
                 ),
               ),
               Switch.adaptive(
                 value: device.pumpMode == PumpMode.auto,
-                activeThumbColor: AquaTheme.amber,
+                activeThumbColor: AquaTheme.water,
                 onChanged: (_) => onToggleMode(),
               ),
             ],
@@ -96,13 +112,13 @@ class PumpControlCard extends StatelessWidget {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AquaTheme.amber,
+                    backgroundColor: AquaTheme.water,
                     foregroundColor: AquaTheme.canvasDeep,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
                   onPressed: estop || !device.subOnline ? null : onManualOn,
-                  child: const Text('Manual ON', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: const Text('Manual ON', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -110,12 +126,12 @@ class PumpControlCard extends StatelessWidget {
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AquaTheme.textPrimary,
-                    side: const BorderSide(color: AquaTheme.border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    side: const BorderSide(color: AquaTheme.borderStrong),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
                   onPressed: onManualOff,
-                  child: const Text('Manual OFF'),
+                  child: const Text('Manual OFF', style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
             ],
@@ -126,22 +142,22 @@ class PumpControlCard extends StatelessWidget {
             child: estop
                 ? OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AquaTheme.amberBright,
-                      side: const BorderSide(color: AquaTheme.amber),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      foregroundColor: AquaTheme.aquaBright,
+                      side: const BorderSide(color: AquaTheme.water),
+                      shape: const StadiumBorder(),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     icon: const Icon(Icons.lock_open_rounded, size: 18),
-                    label: const Text('Authorized Reset E-STOP'),
+                    label: const Text('Reset Emergency Stop', style: TextStyle(fontWeight: FontWeight.w700)),
                     onPressed: onClearEStop,
                   )
                 : ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AquaTheme.danger.withValues(alpha: 0.18),
+                      backgroundColor: AquaTheme.danger.withValues(alpha: 0.16),
                       foregroundColor: AquaTheme.danger,
                       elevation: 0,
-                      side: BorderSide(color: AquaTheme.danger.withValues(alpha: 0.5)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      side: BorderSide(color: AquaTheme.danger.withValues(alpha: 0.55)),
+                      shape: const StadiumBorder(),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     icon: const Icon(Icons.dangerous_outlined, size: 18),

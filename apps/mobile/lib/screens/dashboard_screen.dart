@@ -16,65 +16,101 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final device = controller.activeDevice;
 
-    // Required empty state before any device is connected
+    // Empty state before any controller is connected
     if (device == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AquaTheme.amber.withValues(alpha: 0.12),
-                  border: Border.all(color: AquaTheme.borderAmber),
-                ),
-                child: const Icon(Icons.water_damage_outlined, color: AquaTheme.amber, size: 38),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'No devices connected',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Connect your smart water tank controller to start monitoring your water level.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AquaTheme.textSecondary, height: 1.4),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AquaTheme.amber,
-                  foregroundColor: AquaTheme.canvasDeep,
-                  padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
-                  shape: const StadiumBorder(),
-                ),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add Device', style: TextStyle(fontWeight: FontWeight.w700)),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => OnboardingWizardScreen(controller: controller),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 34),
+            decoration: AquaTheme.glassCard(radius: 28, highlighted: true),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF154569), Color(0xFF061B2E)],
                     ),
-                  );
-                },
-              ),
-            ],
+                    border: Border.all(color: AquaTheme.borderWater, width: 1.4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AquaTheme.water.withValues(alpha: 0.28),
+                        blurRadius: 28,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.water_drop_outlined,
+                    color: AquaTheme.aquaBright,
+                    size: 40,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'No devices connected',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Connect your smart water tank controller to start monitoring your water level.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AquaTheme.textSecondary, height: 1.45, fontSize: 13.5),
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    gradient: const LinearGradient(
+                      colors: [AquaTheme.water, AquaTheme.waterDeep],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AquaTheme.water.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: AquaTheme.canvasDeep,
+                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add Device', style: TextStyle(fontWeight: FontWeight.w800)),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OnboardingWizardScreen(controller: controller),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
     return RefreshIndicator(
-      color: AquaTheme.amber,
+      color: AquaTheme.water,
+      backgroundColor: AquaTheme.surfaceSolid,
       onRefresh: controller.refreshDevices,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -85,39 +121,54 @@ class DashboardScreen extends StatelessWidget {
                   const Text(
                     'AQUACONTROL',
                     style: TextStyle(
-                      fontSize: 10,
-                      letterSpacing: 2.2,
-                      color: AquaTheme.amber,
+                      fontSize: 10.5,
+                      letterSpacing: 2.4,
+                      color: AquaTheme.aquaBright,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     device.tankName,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
                   ),
                 ],
               ),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: AquaTheme.amber,
-                  foregroundColor: AquaTheme.canvasDeep,
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => OnboardingWizardScreen(controller: controller),
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [AquaTheme.water, AquaTheme.waterDeep],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AquaTheme.water.withValues(alpha: 0.35),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
                     ),
-                  );
-                },
-                icon: const Icon(Icons.add_rounded),
+                  ],
+                ),
+                child: IconButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OnboardingWizardScreen(controller: controller),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add_rounded, color: AquaTheme.canvasDeep),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 18),
 
-          // Interactive 3D Overhead Water Tank Visualization (live MQTT/WS data)
+          // Spatial 3D Overhead Water Tank
           Tank3DView(
             levelPct: device.waterLevelPct,
             volumeLiters: device.waterVolumeL,
@@ -128,7 +179,7 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Dedicated Pump Control Card with latched Emergency STOP
+          // Tactile 3D Pump Control Deck
           PumpControlCard(
             device: device,
             onManualOn: () => _run(context, () => controller.sendCommand('pump_on')),
@@ -145,14 +196,14 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 4 Water Statistics Tiles (%, ppm, L, pump duration)
+          // 4 Water Telemetry Stat Tiles
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 1.32,
+            childAspectRatio: 1.24,
             children: [
               StatTile(
                 value: device.subOnline ? '${device.waterLevelPct.toStringAsFixed(0)} %' : '-- %',
@@ -165,21 +216,21 @@ class DashboardScreen extends StatelessWidget {
                 value: device.subOnline ? '${device.tdsPpm.toStringAsFixed(0)} ppm' : '-- ppm',
                 label: 'TDS value',
                 sublabel: 'Water quality (mg/L)',
-                accent: AquaTheme.ok,
+                accent: AquaTheme.tealGlow,
                 icon: Icons.science_outlined,
               ),
               StatTile(
                 value: '${device.dailyConsumptionL.toStringAsFixed(0)} L',
-                label: 'Daily consumption',
-                sublabel: 'Average litres per day',
-                accent: AquaTheme.amber,
+                label: 'Daily usage',
+                sublabel: 'Average litres/day',
+                accent: AquaTheme.aquaBright,
                 icon: Icons.local_drink_outlined,
               ),
               StatTile(
                 value: device.pumpState == PumpState.running ? 'ON' : 'OFF',
                 label: 'Pump status',
-                sublabel: '${device.runningDurationSec ~/ 60} min total runtime',
-                accent: device.pumpState == PumpState.running ? AquaTheme.amberBright : AquaTheme.textSecondary,
+                sublabel: '${device.runningDurationSec ~/ 60} min runtime',
+                accent: device.pumpState == PumpState.running ? AquaTheme.ok : AquaTheme.textSecondary,
                 icon: Icons.timer_outlined,
               ),
             ],

@@ -151,11 +151,25 @@ class ApiService {
 
   Future<AppVersionInfo> checkAppVersion({required String platform}) async {
     final uri = Uri.parse(
-      '$_baseUrl/api/app-version?platform=$platform&currentVersion=${AppConfig.appVersion}',
+      '$_baseUrl/api/app-version?platform=$platform&currentVersion=${AppConfig.appVersion}&currentBuild=${AppConfig.appBuildNumber}',
     );
     final res = await http.get(uri, headers: _headers);
     if (res.statusCode != 200) throw Exception('Version check failed');
-    return AppVersionInfo.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    final info = AppVersionInfo.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    // Guard strictly on client too: never allow redownload unless server build is strictly newer
+    final isNewer = info.buildNumber > AppConfig.appBuildNumber;
+    return AppVersionInfo(
+      currentVersion: AppConfig.appVersion,
+      latestVersion: info.latestVersion,
+      buildNumber: info.buildNumber,
+      minSupportedVersion: info.minSupportedVersion,
+      updateAvailable: isNewer,
+      mandatoryUpdate: isNewer && info.mandatoryUpdate,
+      changelog: info.changelog,
+      storeUrl: info.storeUrl,
+      sha256Checksum: info.sha256Checksum,
+      sizeBytes: info.sizeBytes,
+    );
   }
 
   Future<void> requestOtp(String mobileNumber) async {
@@ -302,12 +316,64 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> fetchProfile() async {
+    final res = await http.get(
+      Uri.parse('$_baseUrl/api/users/me'),
+      headers: _headers,
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Failed to load profile (${res.statusCode})');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (data['user'] as Map<String, dynamic>?) ?? {};
+  }
+
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/api/auth/change-password'),
+      headers: _headers,
+      body: jsonEncode({
+        'oldPassword': oldPassword,
+        'newPassword': newPassword,
+      }),
+    );
+    if (res.statusCode >= 400) {
+      String msg = 'Failed to change password';
+      try {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        msg = (body['error'] ?? msg).toString();
+      } catch (_) {}
+      throw Exception(msg);
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await http.post(Uri.parse('$_baseUrl/api/auth/logout'), headers: _headers);
+    } catch (_) {}
+    await clearToken();
+  }
+
   Future<void> deleteAccount() async {
     final res = await http.delete(
       Uri.parse('$_baseUrl/api/users/me'),
       headers: _headers,
     );
-    if (res.statusCode >= 400) throw Exception('Failed to delete account');
+    if (res.statusCode >= 400) {
+      String msg = 'Failed to delete account (${res.statusCode})';
+      try {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        msg = (body['error'] ?? msg).toString();
+      } catch (_) {}
+      throw Exception(msg);
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (data['deleted'] != true) {
+      throw Exception('Server did not confirm account deletion.');
+    }
     await clearToken();
   }
 }

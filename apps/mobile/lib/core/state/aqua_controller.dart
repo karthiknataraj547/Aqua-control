@@ -11,6 +11,7 @@ class AquaController extends ChangeNotifier {
   final WsService ws = WsService();
 
   List<TankDeviceModel> devices = [];
+  Map<String, dynamic>? currentUser;
   int selectedIndex = 0;
   bool loading = false;
   String? lastError;
@@ -25,11 +26,32 @@ class AquaController extends ChangeNotifier {
     await api.loadToken();
 
     if (api.token != null) {
-      await refreshDevices();
+      await Future.wait([
+        refreshDevices(),
+        refreshProfile(),
+      ]);
       _bindWebSocket(api.token!);
+    } else {
+      currentUser = null;
+      devices = [];
     }
 
     loading = false;
+    notifyListeners();
+  }
+
+  Future<void> refreshProfile() async {
+    try {
+      currentUser = await api.fetchProfile();
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> clearSession() async {
+    _wsSub?.cancel();
+    devices = [];
+    currentUser = null;
+    selectedIndex = 0;
     notifyListeners();
   }
 
