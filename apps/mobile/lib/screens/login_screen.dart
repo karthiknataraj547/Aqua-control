@@ -6,6 +6,7 @@ import '../core/models/models.dart';
 import '../core/services/app_update_service.dart';
 import '../core/state/aqua_controller.dart';
 import '../core/theme/aqua_theme.dart';
+import '../widgets/google_logo_icon.dart';
 
 /// Light tricolor sign-in screen with top-right App Update button
 /// (version & build check ONLY — no backend URL, no extra links).
@@ -200,10 +201,32 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              OutlinedButton.icon(
-                                icon: const Icon(Icons.g_mobiledata_rounded, size: 24, color: AquaTheme.textPrimary),
-                                label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w600)),
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: const Color(0xFF1F1F1F),
+                                  side: const BorderSide(color: Color(0xFFDADCE0), width: 1.0),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  elevation: 0,
+                                ),
                                 onPressed: _busy ? null : _signInWithGoogle,
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    GoogleLogoIcon(size: 19),
+                                    SizedBox(width: 11),
+                                    Text(
+                                      'Continue with Google',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.1,
+                                        color: Color(0xFF1F1F1F),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -266,9 +289,14 @@ class _LoginScreenState extends State<LoginScreen> {
         scopes: const ['email', 'profile'],
         serverClientId: AppConfig.googleServerClientId.isNotEmpty ? AppConfig.googleServerClientId : null,
       );
+      // Always clear any cached Google account first so relogin forces the
+      // Google account selection sheet and obtains a freshly verified ID token.
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {}
       final account = await googleSignIn.signIn();
       if (account == null) {
-        setState(() => _busy = false);
+        if (mounted) setState(() => _busy = false);
         return;
       }
       final auth = await account.authentication;

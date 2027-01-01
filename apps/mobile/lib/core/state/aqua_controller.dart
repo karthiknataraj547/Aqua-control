@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/ws_service.dart';
@@ -49,6 +50,9 @@ class AquaController extends ChangeNotifier {
 
   Future<void> clearSession() async {
     _wsSub?.cancel();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
     devices = [];
     currentUser = null;
     selectedIndex = 0;

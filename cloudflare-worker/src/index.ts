@@ -127,11 +127,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.8) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 23`).run();
+  // Keep only the current release (1.5.9) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 24`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.8', 'android', '1.5.8', 23, '1.5.8', 0, 'Fixed Firmware Update section HTTP 500 error, added retry/error state in Settings > Firmware Update, and redesigned admin panel with collapsible dropdown navigation and live D1 tabs.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.8/AquaControl-v1.5.8.apk', '8c72db6208b1cf23a0d486c064799b85f31c372723793409b1fca97d3b355ab7', 18883349, 1)`
+     VALUES ('rel-android-1.5.9', 'android', '1.5.9', 24, '1.5.9', 0, 'Google Sign-In now always prompts the Google account selection sheet on relogin and verifies a fresh ID token, and uses the official 4-color Google logo button design.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.9/AquaControl-v1.5.9.apk', 'ad1312b86672fd024136e13ce422d1281f9dcdaeab5c83091f56cfe9a4e184bc', 18883281, 1)`
   ).run();
 
   schemaReady = true;
@@ -802,17 +802,17 @@ export default {
           return json({
             platform,
             currentVersion,
-            latestVersion: "1.5.8",
-            buildNumber: 23,
-            minSupportedVersion: "1.5.8",
+            latestVersion: "1.5.9",
+            buildNumber: 24,
+            minSupportedVersion: "1.5.9",
             updateAvailable: hasBuildParam
-              ? currentBuildRaw < 23
-              : compareSemver(currentVersion, "1.5.8") < 0,
+              ? currentBuildRaw < 24
+              : compareSemver(currentVersion, "1.5.9") < 0,
             mandatoryUpdate: false,
-            changelog: "Fixed Firmware Update section HTTP 500 error, added retry/error state in Settings > Firmware Update, and redesigned admin panel with collapsible dropdown navigation and live D1 tabs.",
-            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.8/AquaControl-v1.5.8.apk",
-            sha256Checksum: "8c72db6208b1cf23a0d486c064799b85f31c372723793409b1fca97d3b355ab7",
-            sizeBytes: 18883349,
+            changelog: "Google Sign-In now always prompts the Google account selection sheet on relogin and verifies a fresh ID token, and uses the official 4-color Google logo button design.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.9/AquaControl-v1.5.9.apk",
+            sha256Checksum: "ad1312b86672fd024136e13ce422d1281f9dcdaeab5c83091f56cfe9a4e184bc",
+            sizeBytes: 18883281,
           });
         }
 
