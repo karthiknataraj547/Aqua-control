@@ -1,0 +1,10 @@
+$kind: http-request
+name: Admin Reports Auth Guard
+order: 7000
+method: GET
+url: '{{baseUrl}}/api/admin/reports'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 401 Unauthorized without 2FA session', () => pm.response.to.have.status(401));

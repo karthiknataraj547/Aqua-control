@@ -1,0 +1,4 @@
+$kind: collection
+name: Admin Panel API
+description: Protected /api/admin/* endpoints and mandatory /admin login gate checks.
+order: 2000

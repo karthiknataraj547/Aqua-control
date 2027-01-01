@@ -366,8 +366,16 @@ class ApiService {
       Uri.parse('$_baseUrl/api/ota/pending'),
       headers: _headers,
     );
+    if (res.statusCode == 401) {
+      throw Exception('Session expired. Please sign in again.');
+    }
     if (res.statusCode != 200) {
-      throw Exception('Failed to load firmware updates (${res.statusCode})');
+      String msg = 'Failed to load firmware updates (${res.statusCode})';
+      try {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        if (body['error'] != null) msg = body['error'].toString();
+      } catch (_) {}
+      throw Exception(msg);
     }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     return (data['items'] as List? ?? [])

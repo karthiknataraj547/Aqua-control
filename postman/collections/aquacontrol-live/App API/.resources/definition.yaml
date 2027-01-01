@@ -1,0 +1,4 @@
+$kind: collection
+name: App API
+description: Public and customer-authenticated mobile application endpoints.
+order: 1000

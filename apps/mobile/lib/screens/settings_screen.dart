@@ -804,12 +804,42 @@ class _FirmwarePageState extends State<_FirmwarePage> {
             const SizedBox(height: 16),
 
             if (_loading)
-              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AquaTheme.water)))
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 36),
+                child: Center(
+                  child: Column(
+                    children: [
+                      CircularProgressIndicator(strokeWidth: 2.5, color: AquaTheme.water),
+                      SizedBox(height: 12),
+                      Text('Checking firmware status…', style: TextStyle(fontSize: 13, color: AquaTheme.textSecondary)),
+                    ],
+                  ),
+                ),
+              )
             else if (_error != null)
               Container(
-                padding: const EdgeInsets.all(14),
-                decoration: AquaTheme.glassCard(radius: 14, borderColor: AquaTheme.danger),
-                child: Text(_error!, style: const TextStyle(color: AquaTheme.danger, fontSize: 13)),
+                padding: const EdgeInsets.all(16),
+                decoration: AquaTheme.glassCard(radius: 16, borderColor: AquaTheme.danger.withValues(alpha: 0.4)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.error_outline_rounded, color: AquaTheme.danger, size: 20),
+                        SizedBox(width: 8),
+                        Text('Unable to load firmware updates', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AquaTheme.danger)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(_error!, style: const TextStyle(color: AquaTheme.textSecondary, fontSize: 12.5, height: 1.4)),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
               )
             else if (_items.isEmpty)
               Container(

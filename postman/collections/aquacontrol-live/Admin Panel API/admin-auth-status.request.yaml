@@ -1,0 +1,16 @@
+$kind: http-request
+name: Admin Auth Status
+order: 1000
+method: GET
+url: '{{baseUrl}}/api/admin/auth/status'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Reports setup & auth state', () => {
+        pm.expect(body).to.have.property('needsSetup');
+        pm.expect(body).to.have.property('authenticated');
+        pm.expect(body.authenticated).to.eql(false);
+      });

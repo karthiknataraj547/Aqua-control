@@ -1,0 +1,14 @@
+$kind: http-request
+name: Reject Invalid OTA Download Token
+order: 8000
+method: GET
+url: '{{baseUrl}}/api/ota/download/invalid-postman-probe'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));
+      const body = pm.response.json();
+      pm.test('Reports invalid/expired token', () => {
+        pm.expect(body.error).to.be.a('string').and.not.be.empty;
+      });

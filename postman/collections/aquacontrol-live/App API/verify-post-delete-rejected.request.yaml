@@ -1,0 +1,15 @@
+$kind: http-request
+name: Verify Post-Delete Profile Rejected
+order: 12000
+method: GET
+url: '{{baseUrl}}/api/users/me'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{customerToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 401 Unauthorized after delete', () => pm.response.to.have.status(401));

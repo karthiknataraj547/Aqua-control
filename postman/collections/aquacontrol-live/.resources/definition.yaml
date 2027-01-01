@@ -1,0 +1,6 @@
+$kind: collection
+name: AquaControl Live API (App + Admin)
+description: End-to-end Postman v3 verification suite for both the AquaControl mobile app API and the protected admin panel API on Cloudflare Workers + D1.
+variables:
+  - key: baseUrl
+    value: 'https://aqua-control.karthiknataraj547.workers.dev'

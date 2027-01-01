@@ -1,0 +1,10 @@
+$kind: http-request
+name: Admin OTA Overview Auth Guard
+order: 5000
+method: GET
+url: '{{baseUrl}}/api/admin/ota/overview'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 401 Unauthorized without 2FA session', () => pm.response.to.have.status(401));

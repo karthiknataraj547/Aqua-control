@@ -1,0 +1,23 @@
+$kind: http-request
+name: App Version (Current Build)
+order: 2000
+method: GET
+url: '{{baseUrl}}/api/app-version?platform=android&currentVersion=1.5.8&currentBuild=23'
+queryParams:
+  - key: platform
+    value: android
+  - key: currentVersion
+    value: '1.5.8'
+  - key: currentBuild
+    value: '23'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Current build 23 is up to date', () => {
+        pm.expect(body.latestVersion).to.eql('1.5.8');
+        pm.expect(body.buildNumber).to.eql(23);
+        pm.expect(body.updateAvailable).to.eql(false);
+      });

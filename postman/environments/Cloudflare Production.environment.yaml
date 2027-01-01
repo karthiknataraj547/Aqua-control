@@ -1,0 +1,27 @@
+name: Cloudflare Production
+values:
+  - key: baseUrl
+    value: 'https://aqua-control.karthiknataraj547.workers.dev'
+    enabled: true
+    type: default
+    description: Live AquaControl Cloudflare Worker URL
+  - key: customerToken
+    value: ''
+    enabled: true
+    type: secret
+    description: Ephemeral customer Bearer token captured during test run
+  - key: testEmail
+    value: ''
+    enabled: true
+    type: default
+    description: Ephemeral customer email created and deleted during test run
+  - key: testPassword
+    value: ''
+    enabled: true
+    type: secret
+    description: Ephemeral customer password
+  - key: newPassword
+    value: ''
+    enabled: true
+    type: secret
+    description: Ephemeral rotated customer password

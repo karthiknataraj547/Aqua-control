@@ -1,0 +1,20 @@
+$kind: http-request
+name: Get Customer Profile
+order: 5000
+method: GET
+url: '{{baseUrl}}/api/users/me'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{customerToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Returns matching profile details', () => {
+        pm.expect(body.user.email).to.eql(pm.environment.get('testEmail'));
+        pm.expect(body.user.has_password).to.eql(true);
+      });

@@ -70,6 +70,7 @@ export async function ensureOtaSchema(db: D1Database): Promise<void> {
   if (otaSchemaReady) return;
   // Safe additive columns on existing tables
   const alters = [
+    `ALTER TABLE devices ADD COLUMN location TEXT`,
     `ALTER TABLE devices ADD COLUMN hardware_model TEXT DEFAULT 'ESP32-WROOM-32'`,
     `ALTER TABLE devices ADD COLUMN bootloader_version TEXT DEFAULT '1.0.0'`,
     `ALTER TABLE devices ADD COLUMN sub_firmware_version TEXT DEFAULT '1.0.0'`,
@@ -166,12 +167,24 @@ export async function handleOtaClientRoutes(
 
     const rows = await db
       .prepare(
-        `SELECT dd.*, d.name AS device_name, d.tank_name, d.location, d.main_online, d.sub_online,
-                r.name AS release_name, r.release_notes, r.bug_fixes, r.new_features, r.security_notes,
-                r.expected_downtime_sec, r.file_size_bytes, r.channel, r.sha256_checksum,
+        `SELECT dd.*,
+                COALESCE(d.name, dd.hardware_id) AS device_name,
+                COALESCE(d.tank_name, 'Overhead Tank') AS tank_name,
+                COALESCE(d.location, '') AS location,
+                COALESCE(d.main_online, 0) AS main_online,
+                COALESCE(d.sub_online, 0) AS sub_online,
+                COALESCE(r.name, 'Firmware Update') AS release_name,
+                COALESCE(r.changelog, '') AS release_notes,
+                COALESCE(r.bug_fixes, '') AS bug_fixes,
+                COALESCE(r.new_features, '') AS new_features,
+                COALESCE(r.security_notes, '') AS security_notes,
+                COALESCE(r.expected_downtime_sec, 90) AS expected_downtime_sec,
+                COALESCE(r.file_size_bytes, 0) AS file_size_bytes,
+                COALESCE(r.channel, 'stable') AS channel,
+                COALESCE(r.sha256_checksum, '') AS sha256_checksum,
                 dep.deployment_type, dep.approval_deadline_at
          FROM ota_deployment_devices dd
-         JOIN devices d ON d.id = dd.device_id
+         LEFT JOIN devices d ON d.id = dd.device_id
          JOIN ota_deployments dep ON dep.id = dd.deployment_id
          JOIN firmware_releases r ON r.id = dep.release_id
          WHERE dd.customer_id = ?

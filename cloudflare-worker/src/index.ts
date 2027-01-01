@@ -127,11 +127,11 @@ async function ensureSchema(db: D1Database): Promise<void> {
     )`
   ).run();
 
-  // Keep only the current release (1.5.7) active and purge stale older rows
-  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 22`).run();
+  // Keep only the current release (1.5.8) active and purge stale older rows
+  await db.prepare(`DELETE FROM app_releases WHERE platform = 'android' AND build_number < 23`).run();
   await db.prepare(
     `INSERT OR IGNORE INTO app_releases (id, platform, version, build_number, min_supported_version, is_mandatory, changelog, apk_url, sha256_checksum, size_bytes, is_active)
-     VALUES ('rel-android-1.5.7', 'android', '1.5.7', 22, '1.5.7', 0, 'Complete Firmware OTA Management & Distribution System with per-device customer approval, 8-stage progress tracking, signed short-lived download tokens, and safe dual-node ESP32 OTA support.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.7/AquaControl-v1.5.7.apk', '9ce8441aa6a69600ca22e936a0c7f83b19b012fcabe7b0d11fab1819904b8992', 18883345, 1)`
+     VALUES ('rel-android-1.5.8', 'android', '1.5.8', 23, '1.5.8', 0, 'Fixed Firmware Update section HTTP 500 error, added retry/error state in Settings > Firmware Update, and redesigned admin panel with collapsible dropdown navigation and live D1 tabs.', 'https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.8/AquaControl-v1.5.8.apk', '8c72db6208b1cf23a0d486c064799b85f31c372723793409b1fca97d3b355ab7', 18883349, 1)`
   ).run();
 
   schemaReady = true;
@@ -474,6 +474,12 @@ export default {
         for (const d of devRows.results) {
           await env.DB.prepare(`DELETE FROM telemetry WHERE device_id = ?`).bind(d.id).run();
           await env.DB.prepare(`DELETE FROM alerts WHERE device_id = ?`).bind(d.id).run();
+          await env.DB.prepare(`DELETE FROM ota_approvals WHERE device_id = ?`).bind(d.id).run().catch(() => undefined);
+          await env.DB.prepare(`DELETE FROM ota_download_tokens WHERE device_id = ?`).bind(d.id).run().catch(() => undefined);
+          await env.DB.prepare(`DELETE FROM ota_device_progress WHERE device_id = ?`).bind(d.id).run().catch(() => undefined);
+          await env.DB.prepare(`DELETE FROM ota_logs WHERE device_id = ?`).bind(d.id).run().catch(() => undefined);
+          await env.DB.prepare(`DELETE FROM ota_rollback_events WHERE device_id = ?`).bind(d.id).run().catch(() => undefined);
+          await env.DB.prepare(`DELETE FROM ota_deployment_devices WHERE device_id = ?`).bind(d.id).run().catch(() => undefined);
         }
         await env.DB.prepare(`DELETE FROM devices WHERE customer_id = ?`).bind(customerId).run();
         await env.DB.prepare(`DELETE FROM customer_sessions WHERE customer_id = ?`).bind(customerId).run();
@@ -796,17 +802,17 @@ export default {
           return json({
             platform,
             currentVersion,
-            latestVersion: "1.5.7",
-            buildNumber: 22,
-            minSupportedVersion: "1.5.7",
+            latestVersion: "1.5.8",
+            buildNumber: 23,
+            minSupportedVersion: "1.5.8",
             updateAvailable: hasBuildParam
-              ? currentBuildRaw < 22
-              : compareSemver(currentVersion, "1.5.7") < 0,
+              ? currentBuildRaw < 23
+              : compareSemver(currentVersion, "1.5.8") < 0,
             mandatoryUpdate: false,
-            changelog: "Complete Firmware OTA Management & Distribution System with per-device customer approval, 8-stage progress tracking, signed short-lived download tokens, and safe dual-node ESP32 OTA support.",
-            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.7/AquaControl-v1.5.7.apk",
-            sha256Checksum: "9ce8441aa6a69600ca22e936a0c7f83b19b012fcabe7b0d11fab1819904b8992",
-            sizeBytes: 18883345,
+            changelog: "Fixed Firmware Update section HTTP 500 error, added retry/error state in Settings > Firmware Update, and redesigned admin panel with collapsible dropdown navigation and live D1 tabs.",
+            storeUrl: "https://github.com/karthiknataraj547/Aqua-control/releases/download/v1.5.8/AquaControl-v1.5.8.apk",
+            sha256Checksum: "8c72db6208b1cf23a0d486c064799b85f31c372723793409b1fca97d3b355ab7",
+            sizeBytes: 18883349,
           });
         }
 
@@ -1135,22 +1141,227 @@ export default {
           return json({ id }, 201);
         }
 
+        const custMatch = pathname.match(/^\/api\/admin\/customers\/([^/]+)$/);
+        if (custMatch && method === "PATCH") {
+          const cid = decodeURIComponent(custMatch[1]);
+          const b = (await req.json().catch(() => ({}))) as {
+            fullName?: string;
+            mobileNumber?: string;
+            status?: string;
+          };
+          const status = b.status === "suspended" || b.status === "active" ? b.status : null;
+          await env.DB.prepare(
+            `UPDATE customers SET
+               full_name = COALESCE(?, full_name),
+               mobile_number = COALESCE(?, mobile_number),
+               status = COALESCE(?, status)
+             WHERE id = ?`
+          )
+            .bind(b.fullName?.trim() || null, b.mobileNumber?.trim() || null, status, cid)
+            .run();
+          if (status === "suspended") {
+            await env.DB.prepare(`DELETE FROM customer_sessions WHERE customer_id = ?`).bind(cid).run();
+          }
+          await writeAudit(env, session.email, "customer.updated", cid, status ? `status=${status}` : "profile updated");
+          return json({ ok: true });
+        }
+
+        if (custMatch && method === "DELETE") {
+          const cid = decodeURIComponent(custMatch[1]);
+          const devRows = await env.DB.prepare(`SELECT id FROM devices WHERE customer_id = ?`).bind(cid).all<{ id: string }>();
+          for (const d of devRows.results) {
+            await env.DB.prepare(`DELETE FROM telemetry WHERE device_id = ?`).bind(d.id).run();
+            await env.DB.prepare(`DELETE FROM alerts WHERE device_id = ?`).bind(d.id).run();
+          }
+          await env.DB.prepare(`DELETE FROM devices WHERE customer_id = ?`).bind(cid).run();
+          await env.DB.prepare(`DELETE FROM customer_sessions WHERE customer_id = ?`).bind(cid).run();
+          await env.DB.prepare(`DELETE FROM customers WHERE id = ?`).bind(cid).run();
+          await writeAudit(env, session.email, "customer.deleted", cid, "Removed customer and owned devices");
+          return json({ deleted: true });
+        }
+
+        const devItemMatch = pathname.match(/^\/api\/admin\/devices\/([^/]+)$/);
+        if (devItemMatch && method === "PATCH") {
+          const did = decodeURIComponent(devItemMatch[1]);
+          const b = (await req.json().catch(() => ({}))) as {
+            name?: string;
+            tankName?: string;
+            propertyName?: string;
+            location?: string;
+            capacityLiters?: number;
+            customerId?: string | null;
+          };
+          await env.DB.prepare(
+            `UPDATE devices SET
+               name = COALESCE(?, name),
+               tank_name = COALESCE(?, tank_name),
+               property_name = COALESCE(?, property_name),
+               location = COALESCE(?, location),
+               capacity_liters = COALESCE(?, capacity_liters),
+               customer_id = CASE WHEN ? = '__KEEP__' THEN customer_id WHEN ? = '' THEN NULL ELSE ? END
+             WHERE id = ?`
+          )
+            .bind(
+              b.name?.trim() || null,
+              b.tankName?.trim() || null,
+              b.propertyName?.trim() || null,
+              b.location !== undefined ? b.location.trim() || null : null,
+              b.capacityLiters !== undefined ? Number(b.capacityLiters) : null,
+              b.customerId === undefined ? "__KEEP__" : "SET",
+              b.customerId ?? "",
+              b.customerId ?? "",
+              did
+            )
+            .run();
+          await writeAudit(env, session.email, "device.updated", did, b.location || b.name || "updated");
+          return json({ ok: true });
+        }
+
+        if (devItemMatch && method === "DELETE") {
+          const did = decodeURIComponent(devItemMatch[1]);
+          await env.DB.prepare(`DELETE FROM telemetry WHERE device_id = ?`).bind(did).run();
+          await env.DB.prepare(`DELETE FROM alerts WHERE device_id = ?`).bind(did).run();
+          await env.DB.prepare(`DELETE FROM devices WHERE id = ?`).bind(did).run();
+          await writeAudit(env, session.email, "device.deleted", did, "Device removed from fleet");
+          return json({ deleted: true });
+        }
+
         if (pathname === "/api/admin/telemetry" && method === "GET") {
-          const rows = await env.DB.prepare(
-            `SELECT t.*, d.hardware_id, d.tank_name
-             FROM telemetry t
-             JOIN devices d ON d.id = t.device_id
-             ORDER BY t.recorded_at DESC
-             LIMIT 100`
-          ).all();
+          const filterDev = url.searchParams.get("deviceId")?.trim() || "";
+          const rows = filterDev
+            ? await env.DB.prepare(
+                `SELECT t.*, d.hardware_id, d.tank_name
+                 FROM telemetry t
+                 JOIN devices d ON d.id = t.device_id
+                 WHERE d.id = ? OR d.hardware_id = ?
+                 ORDER BY t.recorded_at DESC
+                 LIMIT 150`
+              )
+                .bind(filterDev, filterDev)
+                .all()
+            : await env.DB.prepare(
+                `SELECT t.*, d.hardware_id, d.tank_name
+                 FROM telemetry t
+                 JOIN devices d ON d.id = t.device_id
+                 ORDER BY t.recorded_at DESC
+                 LIMIT 150`
+              ).all();
           return json({ telemetry: rows.results });
         }
 
         if (pathname === "/api/admin/alerts" && method === "GET") {
           const rows = await env.DB.prepare(
-            `SELECT * FROM alerts ORDER BY created_at DESC LIMIT 100`
+            `SELECT a.*, d.hardware_id, d.tank_name
+             FROM alerts a
+             LEFT JOIN devices d ON d.id = a.device_id
+             ORDER BY a.created_at DESC LIMIT 100`
           ).all();
           return json({ alerts: rows.results });
+        }
+
+        const alertResolveMatch = pathname.match(/^\/api\/admin\/alerts\/([^/]+)\/resolve$/);
+        if (alertResolveMatch && method === "POST") {
+          const aid = decodeURIComponent(alertResolveMatch[1]);
+          await env.DB.prepare(`UPDATE alerts SET resolved_at = datetime('now') WHERE id = ?`)
+            .bind(aid)
+            .run();
+          await writeAudit(env, session.email, "alert.resolved", aid, "Marked resolved in admin");
+          return json({ ok: true });
+        }
+
+        if (pathname === "/api/admin/reports" && method === "GET") {
+          await runWatchdogSweep(env.DB);
+          const [summary, fw, health, telStats, alertStats] = await Promise.all([
+            env.DB.prepare(
+              `SELECT COUNT(*) AS devices,
+                      COALESCE(AVG(water_level_pct), 0) AS avg_level_pct,
+                      COALESCE(AVG(tds_ppm), 0) AS avg_tds_ppm,
+                      COALESCE(SUM(capacity_liters), 0) AS total_capacity_l,
+                      COALESCE(SUM(water_volume_l), 0) AS current_volume_l,
+                      SUM(CASE WHEN pump_state = 'running' THEN 1 ELSE 0 END) AS active_pumps
+               FROM devices`
+            ).first<Record<string, number>>(),
+            env.DB.prepare(
+              `SELECT COALESCE(firmware_version, 'unknown') AS version, COUNT(*) AS count
+               FROM devices GROUP BY firmware_version ORDER BY count DESC`
+            ).all<{ version: string; count: number }>(),
+            env.DB.prepare(
+              `SELECT COALESCE(health_status, 'offline') AS status, COUNT(*) AS count
+               FROM devices GROUP BY health_status ORDER BY count DESC`
+            ).all<{ status: string; count: number }>(),
+            env.DB.prepare(
+              `SELECT COUNT(*) AS readings, COALESCE(SUM(consumption_l), 0) AS total_consumption_l, MAX(recorded_at) AS latest_at
+               FROM telemetry`
+            ).first<{ readings: number; total_consumption_l: number; latest_at: string | null }>(),
+            env.DB.prepare(
+              `SELECT COUNT(*) AS total,
+                      SUM(CASE WHEN resolved_at IS NULL THEN 1 ELSE 0 END) AS open_count,
+                      SUM(CASE WHEN severity = 'critical' AND resolved_at IS NULL THEN 1 ELSE 0 END) AS critical_open
+               FROM alerts`
+            ).first<{ total: number; open_count: number; critical_open: number }>(),
+          ]);
+          return json({
+            summary: {
+              devices: summary?.devices ?? 0,
+              avgLevelPct: Math.round((summary?.avg_level_pct ?? 0) * 10) / 10,
+              avgTdsPpm: Math.round(summary?.avg_tds_ppm ?? 0),
+              totalCapacityL: Math.round(summary?.total_capacity_l ?? 0),
+              currentVolumeL: Math.round(summary?.current_volume_l ?? 0),
+              activePumps: summary?.active_pumps ?? 0,
+            },
+            telemetry: {
+              readings: telStats?.readings ?? 0,
+              totalConsumptionL: Math.round(telStats?.total_consumption_l ?? 0),
+              latestAt: telStats?.latest_at ?? null,
+            },
+            alerts: {
+              total: alertStats?.total ?? 0,
+              open: alertStats?.open_count ?? 0,
+              criticalOpen: alertStats?.critical_open ?? 0,
+            },
+            firmwareDistribution: fw.results ?? [],
+            healthBreakdown: health.results ?? [],
+            generatedAt: new Date().toISOString(),
+          });
+        }
+
+        if (pathname === "/api/admin/system-health" && method === "GET") {
+          const t0 = Date.now();
+          await env.DB.prepare("SELECT 1").first();
+          const d1LatencyMs = Date.now() - t0;
+          const [customers, devices, telemetry, alerts, releases, audits, sessions] = await Promise.all([
+            env.DB.prepare("SELECT COUNT(*) AS c FROM customers").first<{ c: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS c FROM devices").first<{ c: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS c FROM telemetry").first<{ c: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS c FROM alerts").first<{ c: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS c FROM app_releases").first<{ c: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS c FROM audit_logs").first<{ c: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS c FROM sessions WHERE expires_at >= ?")
+              .bind(Math.floor(Date.now() / 1000))
+              .first<{ c: number }>(),
+          ]);
+          return json({
+            worker: "aqua-control",
+            database: "aquacontrol-db (Cloudflare D1)",
+            d1LatencyMs,
+            watchdogTimeoutSec: DEVICE_ONLINE_TIMEOUT_SEC,
+            activeAdminSessions: sessions?.c ?? 0,
+            tables: {
+              customers: customers?.c ?? 0,
+              devices: devices?.c ?? 0,
+              telemetry: telemetry?.c ?? 0,
+              alerts: alerts?.c ?? 0,
+              app_releases: releases?.c ?? 0,
+              audit_logs: audits?.c ?? 0,
+            },
+            timestamp: new Date().toISOString(),
+          });
+        }
+
+        if (pathname === "/api/admin/watchdog/sweep" && method === "POST") {
+          await runWatchdogSweep(env.DB);
+          await writeAudit(env, session.email, "watchdog.manual_sweep", "devices", `threshold=${DEVICE_ONLINE_TIMEOUT_SEC}s`);
+          return json({ ok: true, timestamp: new Date().toISOString() });
         }
 
         if (pathname === "/api/admin/app-releases" && method === "GET") {

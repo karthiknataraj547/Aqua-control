@@ -1,0 +1,15 @@
+$kind: http-request
+name: Admin Gate Redirects To Login
+order: 2000
+method: GET
+url: '{{baseUrl}}/admin'
+settings:
+  followRedirects: false
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HTTP 302 redirect to /admin/login', () => {
+        pm.expect(pm.response.code).to.be.oneOf([302, 303, 307]);
+        pm.expect(pm.response.headers.get('Location')).to.include('/admin/login');
+      });
