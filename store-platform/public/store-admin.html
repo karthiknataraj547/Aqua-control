@@ -96,6 +96,7 @@
     <button class="nav-btn" onclick="loadTab('cms', this)">Sections &amp; Layout</button>
     <button class="nav-btn" onclick="loadTab('seo', this)">SEO &amp; Meta</button>
     <div class="nav-group">Operations</div>
+    <button class="nav-btn" onclick="loadTab('reviews', this)">Reviews</button>
     <button class="nav-btn" onclick="loadTab('inquiries', this)">Inquiries</button>
     <button class="nav-btn" onclick="loadTab('security', this)">Security (2FA)</button>
     <button class="nav-btn" onclick="loadTab('audit', this)">Audit Log</button>
@@ -154,6 +155,9 @@
       } else if (tab === "inquiries") {
         href = "/store-admin/editor?page=home&section=newsletter";
         label = "✦ Design inquiry section ↗";
+      } else if (tab === "reviews") {
+        href = "/store-admin/editor?page=home&section=reviews";
+        label = "✦ Design reviews section ↗";
       } else if (tab === "seo") {
         href = "/store-admin/editor?page=home&mode=theme";
         label = "✦ Edit theme & SEO ↗";
@@ -174,7 +178,8 @@
       const titles = {
         overview: "Overview", products: "Products", orders: "Orders", users: "Store Customers",
         promos: "Promo Codes", cms: "Sections & Layout", seo: "SEO & Meta Settings",
-        inquiries: "Inquiries & Newsletter", security: "Security & Google Authenticator", audit: "Audit Log",
+        reviews: "Genuine Customer Reviews", inquiries: "Inquiries & Newsletter",
+        security: "Security & Google Authenticator", audit: "Audit Log",
       };
       document.getElementById("page-title").textContent = titles[tab] || tab;
       const v = document.getElementById("view");
@@ -186,6 +191,7 @@
         if (tab === "promos") return await renderPromos(v);
         if (tab === "cms") return await renderCms(v);
         if (tab === "seo") return await renderSeo(v);
+        if (tab === "reviews") return await renderReviews(v);
         if (tab === "inquiries") return await renderInquiries(v);
         if (tab === "security") return renderSecurity(v);
         if (tab === "audit") return await renderAudit(v);
@@ -320,6 +326,7 @@
         ["show_spec_strip", "Feature Spec Strip"],
         ["show_collection", "Editions Collection"],
         ["show_how_it_works", "3D How It Works"],
+        ["show_reviews", "Verified Reviews"],
         ["show_statement", "Quote Statement"],
         ["show_track", "Order Tracking"],
         ["show_concierge", "Consultation Form"],
@@ -340,7 +347,17 @@
             <div><label class="f">Brand Name (Header &amp; Footer)</label><input id="cms-brand_name" value="${escAttr(s.brand_name || "AquaControl")}" /></div>
             <div><label class="f">Announcement Banner</label><input id="cms-announcement" value="${escAttr(s.announcement)}" /></div>
             <div><label class="f">Hero Eyebrow</label><input id="cms-hero_eyebrow" value="${escAttr(s.hero_eyebrow)}" /></div>
-            <div><label class="f">Hero Image URL</label><input id="cms-hero_image_url" value="${escAttr(s.hero_image_url || "/images/hero-home.jpg")}" /></div>
+            <div><label class="f">Hero Background Mode</label><select id="cms-hero_media_type">
+              <option value="image" ${(!s.hero_media_type || s.hero_media_type === "image") ? "selected" : ""}>Photo + 3D Scroll Motion</option>
+              <option value="video" ${s.hero_media_type === "video" ? "selected" : ""}>Video + 3D Scroll Motion</option>
+              <option value="3d" ${s.hero_media_type === "3d" ? "selected" : ""}>Pure Three.js 3D Scene</option>
+            </select></div>
+            <div><label class="f">Hero Image / Poster URL</label><input id="cms-hero_image_url" value="${escAttr(s.hero_image_url || "/images/hero-home.jpg")}" /></div>
+            <div><label class="f">Hero Video URL (MP4 / WebM / YouTube)</label><input id="cms-hero_video_url" value="${escAttr(s.hero_video_url || "")}" placeholder="Optional background video" /></div>
+            <div><label class="f">Three.js 3D Scroll Motion</label><select id="cms-hero_3d_enabled">
+              <option value="1" ${s.hero_3d_enabled !== "0" ? "selected" : ""}>Enabled</option>
+              <option value="0" ${s.hero_3d_enabled === "0" ? "selected" : ""}>Disabled</option>
+            </select></div>
             <div><label class="f">Hero Headline</label><input id="cms-hero_title" value="${escAttr(s.hero_title)}" /></div>
             <div><label class="f">Hero Height</label><select id="cms-layout_hero_height">
               <option value="compact" ${s.layout_hero_height === "compact" ? "selected" : ""}>Compact</option>
@@ -388,10 +405,10 @@
     async function saveCms(e) {
       e.preventDefault();
       const payload = {};
-      ["show_announcement","show_spec_strip","show_collection","show_how_it_works","show_statement","show_track","show_concierge","show_newsletter"].forEach((k) => {
+      ["show_announcement","show_spec_strip","show_collection","show_how_it_works","show_reviews","show_statement","show_track","show_concierge","show_newsletter"].forEach((k) => {
         payload[k] = document.getElementById(`cms-${k}`).checked ? "1" : "0";
       });
-      ["brand_name","announcement","hero_eyebrow","hero_image_url","hero_title","hero_subtitle","layout_hero_height","layout_hero_align","layout_collection_cols","hero_cta_primary_text","hero_cta_primary_link","hero_cta_secondary_text","hero_cta_secondary_link","statement_quote","statement_cite","footer_tagline","footer_copyright","support_email","support_phone","footer_address","social_instagram","social_youtube","social_linkedin","social_x"].forEach((k) => {
+      ["brand_name","announcement","hero_eyebrow","hero_media_type","hero_image_url","hero_video_url","hero_3d_enabled","hero_title","hero_subtitle","layout_hero_height","layout_hero_align","layout_collection_cols","hero_cta_primary_text","hero_cta_primary_link","hero_cta_secondary_text","hero_cta_secondary_link","statement_quote","statement_cite","footer_tagline","footer_copyright","support_email","support_phone","footer_address","social_instagram","social_youtube","social_linkedin","social_x"].forEach((k) => {
         payload[k] = document.getElementById(`cms-${k}`).value;
       });
       payload.free_shipping_threshold_cents = String(Math.max(0, Number(document.getElementById("cms-free_ship_inr").value || 0)) * 100);
@@ -504,6 +521,74 @@
       } catch (err) {
         document.getElementById("sec-err").textContent = err.message;
       }
+    }
+
+    async function renderReviews(v) {
+      const [revRes, prodRes] = await Promise.all([api("/api/store-admin/reviews"), api("/api/store-admin/products")]);
+      const list = revRes.reviews || [];
+      const prods = prodRes.products || [];
+      v.innerHTML = `
+        <div class="card">
+          <h3>Add Genuine Customer Review</h3>
+          <p class="hint">Only enter real feedback received from actual customers (email, WhatsApp, Google, or direct call). Never publish fabricated reviews.</p>
+          <form onsubmit="addAdminReview(event)">
+            <div class="grid-2">
+              <div><label class="f">Customer Name</label><input id="ar-name" required /></div>
+              <div><label class="f">City</label><input id="ar-city" placeholder="e.g. Bengaluru" /></div>
+              <div><label class="f">Edition</label><select id="ar-prod"><option value="">General</option>${prods.map((p) => `<option value="${escAttr(p.slug)}">${escAttr(p.name)}</option>`).join("")}</select></div>
+              <div><label class="f">Rating</label><select id="ar-rating"><option value="5">5 Stars</option><option value="4">4 Stars</option><option value="3">3 Stars</option><option value="2">2 Stars</option><option value="1">1 Star</option></select></div>
+              <div><label class="f">Source</label><select id="ar-src"><option value="direct">Direct Customer Message</option><option value="google">Google Review</option><option value="whatsapp">WhatsApp Feedback</option><option value="email">Email Feedback</option></select></div>
+              <div><label class="f">Order Number (optional)</label><input id="ar-ord" placeholder="AQC-WEB-2026-XXXX" /></div>
+            </div>
+            <div style="margin-bottom:10px"><label class="f">Headline (optional)</label><input id="ar-title" /></div>
+            <div style="margin-bottom:12px"><label class="f">Customer's Exact Review</label><textarea id="ar-body" rows="3" required></textarea></div>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px"><input type="checkbox" id="ar-ver" style="width:16px;height:16px" /> Verified customer purchase</label><br />
+            <button class="btn btn-primary" type="submit">Publish Genuine Review</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Moderation Queue &amp; Published Reviews (${list.length})</h3>
+          <table><thead><tr><th>Customer</th><th>Rating &amp; Review</th><th>Source</th><th>Status</th><th></th></tr></thead>
+          <tbody>${list.map((r) => `<tr>
+            <td><strong>${escAttr(r.author_name)}</strong><div style="font-size:11.5px;color:var(--dim)">${escAttr(r.author_city || "")}${r.order_number ? ` · <span class="mono">${escAttr(r.order_number)}</span>` : ""}</div>${Number(r.is_verified) === 1 ? `<span class="pill pill-ok" style="margin-top:4px">Verified</span>` : ""}</td>
+            <td style="max-width:360px"><div style="color:#d97706;font-size:12px">${"★".repeat(Number(r.rating||5))}</div>${r.title ? `<strong>${escAttr(r.title)}</strong><br/>` : ""}<span style="font-size:12.5px;color:#334155">${escAttr(r.body)}</span></td>
+            <td class="mono">${escAttr(r.source || "website")}</td>
+            <td><span class="pill ${r.status === "approved" ? "pill-ok" : r.status === "rejected" ? "pill-err" : "pill-warn"}">${r.status}</span></td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap">
+              ${r.status !== "approved" ? `<button class="btn" onclick="modReview('${r.id}','approved')">Approve</button>` : ""}
+              ${r.status !== "rejected" ? `<button class="btn" onclick="modReview('${r.id}','rejected')">Hide</button>` : ""}
+              <button class="btn btn-danger" onclick="delReview('${r.id}')">Delete</button>
+            </td>
+          </tr>`).join("") || `<tr><td colspan="5" style="color:var(--dim)">No customer reviews submitted yet.</td></tr>`}</tbody></table>
+        </div>`;
+    }
+    async function addAdminReview(e) {
+      e.preventDefault();
+      await api("/api/store-admin/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          authorName: document.getElementById("ar-name").value.trim(),
+          authorCity: document.getElementById("ar-city").value.trim(),
+          productSlug: document.getElementById("ar-prod").value,
+          rating: Number(document.getElementById("ar-rating").value),
+          source: document.getElementById("ar-src").value,
+          orderNumber: document.getElementById("ar-ord").value.trim(),
+          title: document.getElementById("ar-title").value.trim(),
+          body: document.getElementById("ar-body").value.trim(),
+          isVerified: document.getElementById("ar-ver").checked,
+        }),
+      });
+      notify("Genuine review published"); loadTab("reviews");
+    }
+    async function modReview(id, status) {
+      await api(`/api/store-admin/reviews/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+      notify(`Review ${status}`); loadTab("reviews");
+    }
+    async function delReview(id) {
+      if (!confirm("Delete this review permanently?")) return;
+      await api(`/api/store-admin/reviews/${id}`, { method: "DELETE" });
+      notify("Review deleted"); loadTab("reviews");
     }
 
     async function renderInquiries(v) {

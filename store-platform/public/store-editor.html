@@ -157,15 +157,16 @@
   </div>
 
   <script>
-    const DEFAULT_ORDER = ["spec_strip", "collection", "demo_3d", "how_it_works", "statement", "track_concierge", "newsletter"];
+    const DEFAULT_ORDER = ["spec_strip", "collection", "demo_3d", "how_it_works", "reviews", "statement", "track_concierge", "newsletter"];
     const SECTION_META = {
       announcement: { label: "Announcement Bar", toggle: "show_announcement", anchor: "announcement-bar", fixed: true },
       header: { label: "Header Navigation", anchor: "nav-wrap", fixed: true },
-      hero: { label: "Hero Banner", anchor: "top", fixed: true },
+      hero: { label: "Hero Banner (3D & Video)", anchor: "top", fixed: true },
       spec_strip: { label: "Feature Spec Strip", toggle: "show_spec_strip", anchor: "sec-spec-strip" },
       collection: { label: "Editions Collection", toggle: "show_collection", anchor: "collection" },
       demo_3d: { label: "3D Product Showcase", toggle: "show_demo_3d", anchor: "demo-3d" },
       how_it_works: { label: "3D How It Works Cutaway", toggle: "show_how_it_works", anchor: "how" },
+      reviews: { label: "Verified Customer Reviews", toggle: "show_reviews", anchor: "reviews" },
       statement: { label: "Editorial Quote", toggle: "show_statement", anchor: "sec-statement" },
       track_concierge: { label: "Tracking & Consultation", toggle: "show_track", anchor: "track" },
       newsletter: { label: "Newsletter Band", toggle: "show_newsletter", anchor: "sec-newsletter" },
@@ -243,15 +244,12 @@
         }),
       },
       testimonials: {
-        label: "Customer Reviews",
-        desc: "Homeowner quotes with name and city",
+        label: "Customer Quotes",
+        desc: "Add real customer quotes you have permission to publish",
         create: () => ({
-          type: "testimonials", title: "Reviews", visible: true, theme: "paper",
-          kicker: "Homeowners", heading: "Quietly trusted across homes.",
-          items: [
-            { quote: "We haven't touched the pump switch or worried about rooftop overflow in months.", author: "Ananya R.", role: "Bengaluru" },
-            { quote: "Clean look, easy setup, and our terrace stays completely dry.", author: "Karthik M.", role: "Coimbatore" },
-          ],
+          type: "testimonials", title: "Quotes", visible: true, theme: "paper",
+          kicker: "Customer Feedback", heading: "Real words from homeowners.",
+          items: [],
         }),
       },
       button_strip: {
@@ -300,12 +298,20 @@
     }
 
     function getOrder() {
+      const builtIn = DEFAULT_ORDER.filter((k) => !SECTION_META[k]?.fixed);
       try {
         const arr = JSON.parse(draft.sections_order || "[]");
-        if (Array.isArray(arr) && arr.length) return arr.filter((k) => {
-          const m = metaFor(k);
-          return m && !m.fixed;
-        });
+        if (Array.isArray(arr) && arr.length) {
+          const valid = arr.filter((k) => {
+            const m = metaFor(k);
+            return m && !m.fixed;
+          });
+          // Ensure newly added built-in sections (e.g. "reviews") appear in the editor
+          for (const k of builtIn) {
+            if (!valid.includes(k)) valid.push(k);
+          }
+          return valid;
+        }
       } catch {}
       return [...DEFAULT_ORDER];
     }
@@ -442,6 +448,9 @@
 
     function switchEditorPage(pageKey, initialSection) {
       activePage = pageKey || "home";
+      pickingSection = false;
+      pickingPdpSection = false;
+      editingPdpSecId = null;
       editingSection = initialSection && activePage === "home" ? initialSection : null;
       const sel = document.getElementById("page-selector");
       if (sel && sel.value !== activePage) sel.value = activePage;
@@ -554,6 +563,85 @@
 
     function subHeading(txt) {
       return `<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:#8c9196;font-weight:700;margin:16px 0 8px;padding-top:12px;border-top:1px solid #eef0f2">${txt}</div>`;
+    }
+
+    // Unified dynamic Buttons editor for Hero and every built-in section
+    function getSectionButtons(key) {
+      if (draft[key] !== undefined && draft[key] !== "") {
+        try {
+          const parsed = JSON.parse(draft[key]);
+          if (Array.isArray(parsed)) return parsed;
+        } catch {}
+      }
+      if (key === "hero_buttons") {
+        const list = [];
+        if (draft.hero_cta_primary_text !== "") list.push({ label: draft.hero_cta_primary_text || "Shop Editions", href: draft.hero_cta_primary_link || "#collection", style: "light" });
+        if (draft.hero_cta_secondary_text !== "") list.push({ label: draft.hero_cta_secondary_text || "See How It Works", href: draft.hero_cta_secondary_link || "#how", style: "outline-light" });
+        return list;
+      }
+      return [];
+    }
+    function setSectionButtons(key, list, anchor) {
+      draft[key] = JSON.stringify(list);
+      pushHistory();
+      sendPreview(anchor);
+    }
+    function addSecBtn(key, anchor, defaultStyle) {
+      const list = getSectionButtons(key);
+      list.push({ label: "New Button", href: "#collection", style: defaultStyle || "dark", newTab: false });
+      setSectionButtons(key, list, anchor);
+      renderSidebar();
+    }
+    function updSecBtn(key, idx, field, val, anchor) {
+      const list = getSectionButtons(key);
+      if (!list[idx]) return;
+      list[idx][field] = val;
+      setSectionButtons(key, list, anchor);
+    }
+    function moveSecBtn(key, idx, dir, anchor) {
+      const list = getSectionButtons(key);
+      const j = idx + dir;
+      if (j < 0 || j >= list.length) return;
+      [list[idx], list[j]] = [list[j], list[idx]];
+      setSectionButtons(key, list, anchor);
+      renderSidebar();
+    }
+    function remSecBtn(key, idx, anchor) {
+      const list = getSectionButtons(key);
+      list.splice(idx, 1);
+      setSectionButtons(key, list, anchor);
+      renderSidebar();
+    }
+    function renderButtonsEditor(key, title, anchor, darkBg = false) {
+      const list = getSectionButtons(key);
+      const defStyle = darkBg ? "light" : "dark";
+      const opts = [
+        ["light", "Solid Light"],
+        ["outline-light", "Outline Light"],
+        ["dark", "Solid Dark"],
+        ["outline", "Outline Dark"],
+        ["link", "Text Link"],
+      ];
+      return `${subHeading(title)}
+        ${list.map((b, i) => `<div class="block-card">
+          <div class="block-head">
+            <span>Button ${i + 1}</span>
+            <div style="display:flex;gap:2px">
+              <button type="button" class="mini-btn" ${i === 0 ? "disabled" : ""} onclick="moveSecBtn('${key}',${i},-1,'${anchor}')">↑</button>
+              <button type="button" class="mini-btn" ${i === list.length - 1 ? "disabled" : ""} onclick="moveSecBtn('${key}',${i},1,'${anchor}')">↓</button>
+              <button type="button" class="mini-btn danger" title="Remove button" onclick="remSecBtn('${key}',${i},'${anchor}')">✕</button>
+            </div>
+          </div>
+          <div class="field"><label>Label</label><input value="${esc(b.label)}" oninput="updSecBtn('${key}',${i},'label',this.value,'${anchor}')" /></div>
+          <div class="field"><label>Link URL</label><input value="${esc(b.href)}" placeholder="#collection or https://..." oninput="updSecBtn('${key}',${i},'href',this.value,'${anchor}')" /></div>
+          <div class="field" style="margin-bottom:6px"><label>Style</label><select onchange="updSecBtn('${key}',${i},'style',this.value,'${anchor}')">
+            ${opts.map(([v, l]) => `<option value="${v}" ${(b.style || defStyle) === v ? "selected" : ""}>${l}</option>`).join("")}
+          </select></div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#5c5f62;cursor:pointer">
+            <input type="checkbox" ${b.newTab ? "checked" : ""} onchange="updSecBtn('${key}',${i},'newTab',this.checked,'${anchor}')" /> Open in new tab
+          </label>
+        </div>`).join("")}
+        <button type="button" class="add-sec-btn" onclick="addSecBtn('${key}','${anchor}','${defStyle}')">+ Add button</button>`;
     }
 
     function renderCustomInspector(sec) {
@@ -704,20 +792,31 @@
         html += fieldText("hero_eyebrow", "Eyebrow label");
         html += fieldText("hero_title", "Headline");
         html += fieldText("hero_subtitle", "Subtitle", true);
-        html += fieldText("hero_image_url", "Background photo URL", false, "/images/hero-home.jpg");
+        html += subHeading("Background Media & Three.js 3D");
+        html += fieldSelect("hero_media_type", "Hero background mode", [
+          ["image", "Photo + 3D Scroll Motion"],
+          ["video", "Video + 3D Scroll Motion"],
+          ["3d", "Pure Three.js 3D Scene"],
+        ]);
+        html += fieldText("hero_video_url", "Video URL (MP4, WebM, YouTube or Vimeo)", false, "https://.../hero.mp4");
+        html += fieldText("hero_image_url", "Photo / Video Poster URL", false, "/images/hero-home.jpg");
+        html += `<div class="field"><label>Overlay darkness (${Math.round((draft.hero_video_overlay !== undefined ? Number(draft.hero_video_overlay) : 0.45) * 100)}%)</label><input type="range" min="0.1" max="0.85" step="0.05" value="${draft.hero_video_overlay !== undefined ? draft.hero_video_overlay : 0.45}" oninput="setKey('hero_video_overlay', this.value, 'top');this.previousElementSibling.textContent='Overlay darkness ('+Math.round(this.value*100)+'%)'" /></div>`;
+        html += `<label class="field-toggle"><span>Enable Three.js 3D scroll motion</span><input type="checkbox" ${draft.hero_3d_enabled !== "0" ? "checked" : ""} onchange="setKey('hero_3d_enabled', this.checked ? '1' : '0', 'top')" /></label>`;
+        html += fieldSelect("hero_3d_intensity", "3D scroll motion intensity", [
+          ["subtle", "Subtle"],
+          ["balanced", "Balanced"],
+          ["expressive", "Expressive"],
+        ]);
         html += fieldSelect("layout_hero_height", "Section height", [["compact","Compact"],["standard","Standard"],["tall","Tall Cinema"]]);
         html += fieldSelect("layout_hero_align", "Text alignment", [["left","Left Editorial"],["center","Centered"]]);
-        html += subHeading("Call-to-Action Buttons");
-        html += fieldText("hero_cta_primary_text", "Primary button label");
-        html += fieldText("hero_cta_primary_link", "Primary button link");
-        html += fieldText("hero_cta_secondary_text", "Secondary button label");
-        html += fieldText("hero_cta_secondary_link", "Secondary button link");
+        html += renderButtonsEditor("hero_buttons", "Hero Buttons", "top", true);
       } else if (id === "spec_strip") {
         for (let i = 1; i <= 4; i++) {
           html += subHeading(`Feature Card ${i}`);
           html += fieldText(`spec_${i}_title`, "Title");
           html += fieldText(`spec_${i}_desc`, "Short caption", false);
         }
+        html += renderButtonsEditor("spec_strip_buttons", "Section Buttons", "sec-spec-strip", false);
       } else if (id === "collection") {
         html += fieldText("col_kicker", "Eyebrow kicker", false, "The Lineup");
         html += fieldText("col_heading", "Heading", false, "Engineered for quiet reliability.");
@@ -727,6 +826,7 @@
         html += fieldText("col_tab_edition", "Home & Villa tab", false, "Home & Villa");
         html += fieldText("col_tab_collection", "Estate tab", false, "Estate");
         html += fieldText("col_tab_accessory", "Care tab", false, "Care");
+        html += renderButtonsEditor("collection_buttons", "Section Buttons", "collection", false);
         html += subHeading(`Products in Collection (${allProducts.length})`);
         html += allProducts
           .map(
@@ -752,6 +852,7 @@
         html += subHeading("Default 3D Model");
         html += fieldSelect("demo3d_default_edition", "Default edition", [["aquacontrol-home","AquaControl Home"],["aquacontrol-villa","AquaControl Villa"],["aquacontrol-estate","AquaControl Estate"],["aquacontrol-care-kit","Tank Care Kit"]]);
         html += fieldSelect("demo3d_default_finish", "Default finish", [["Pearl White","Pearl White"],["Mist Silver","Mist Silver"],["Ocean Slate","Ocean Slate"],["Brushed Champagne","Brushed Champagne"]]);
+        html += renderButtonsEditor("demo_3d_buttons", "Extra Buttons", "demo-3d", false);
       } else if (id === "how_it_works") {
         html += fieldText("how_kicker", "Eyebrow kicker", false, "How It Works");
         html += fieldText("how_heading", "Section heading", true);
@@ -760,27 +861,38 @@
           html += fieldText(`how_${i}_title`, "Title");
           html += fieldText(`how_${i}_desc`, "Description", true);
         }
+        html += renderButtonsEditor("how_it_works_buttons", "Section Buttons", "how", true);
+      } else if (id === "reviews") {
+        html += `<p style="font-size:12px;color:#5c5f62;background:#f0f9ff;border:1px solid #bae6fd;padding:10px;border-radius:8px;margin-bottom:12px">Only real approved customer reviews display here. Moderate or add genuine reviews in <strong>Store Admin → Reviews</strong>.</p>`;
+        html += fieldText("reviews_kicker", "Eyebrow kicker", false, "Verified Homeowner Reviews");
+        html += fieldText("reviews_heading", "Heading", false, "Honest words from real homes.");
+        html += fieldText("reviews_sub", "Subtitle", true);
+        html += renderButtonsEditor("reviews_buttons", "Extra Buttons", "reviews", false);
       } else if (id === "statement") {
         html += fieldText("statement_quote", "Quote text", true);
         html += fieldText("statement_cite", "Citation");
         html += fieldSelect("statement_theme", "Background style", [["paper","Soft Paper"],["white","Pure White"],["ocean","Deep Ocean"]]);
+        html += renderButtonsEditor("statement_buttons", "Section Buttons", "sec-statement", draft.statement_theme === "ocean");
       } else if (id === "track_concierge") {
         html += subHeading("Order Tracking Block");
         html += fieldText("track_kicker", "Kicker", false, "Order Status");
         html += fieldText("track_heading", "Heading", false, "Track your delivery");
         html += fieldText("track_sub", "Subtitle", true);
         html += fieldText("track_btn", "Button label", false, "Check status");
+        html += renderButtonsEditor("track_buttons", "Extra Tracking Buttons", "sec-track-block", false);
         html += subHeading("Consultation Block");
         html += `<label class="field-toggle"><span>Show Consultation form</span><input type="checkbox" ${draft.show_concierge !== "0" ? "checked" : ""} onchange="setKey('show_concierge', this.checked ? '1' : '0', 'concierge')" /></label>`;
         html += fieldText("con_kicker", "Kicker", false, "Consultation");
         html += fieldText("con_heading", "Heading", false, "Need help choosing a fit?");
         html += fieldText("con_sub", "Subtitle", true);
         html += fieldText("con_btn", "Button label", false, "Request callback");
+        html += renderButtonsEditor("concierge_buttons", "Extra Consultation Buttons", "concierge", false);
       } else if (id === "newsletter") {
         html += fieldText("nl_heading", "Heading", false, "Stay in the loop");
         html += fieldText("nl_sub", "Subtitle", true);
         html += fieldText("nl_placeholder", "Email input placeholder", false, "Email address");
         html += fieldText("nl_btn", "Button label", false, "Subscribe");
+        html += renderButtonsEditor("newsletter_buttons", "Extra Buttons", "sec-newsletter", false);
       } else if (id === "footer") {
         html += fieldText("footer_tagline", "Brand description", true);
         html += fieldText("support_email", "Contact email");
@@ -857,23 +969,78 @@
             <div class="field"><label>Warranty</label><input value="${esc(p.warranty_text)}" oninput="setPdpField('warranty_text', this.value)" /></div>
           </div>
 
-          ${subHeading("Images & Gallery")}
+          ${subHeading("Images, Video & Gallery")}
           <div class="field"><label>Primary Image URL</label>
             <div style="display:flex;gap:8px;align-items:center">
-              <img src="${esc(p.image_url)}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;border:1px solid #e1e3e5;flex-shrink:0" />
+              <img src="${esc(p.image_url)}" style="width:38px;height:38px;border-radius:6px;object-fit:cover;border:1px solid #e1e3e5;flex-shrink:0" />
               <input value="${esc(p.image_url)}" oninput="setPdpField('image_url', this.value)" />
             </div>
           </div>
-          ${gal.map((url, i) => `<div class="block-card" style="padding:8px">
+          <div class="field"><label>Product Video URL (MP4, WebM, YouTube or Vimeo)</label>
+            <input value="${esc(extra.videoUrl || "")}" placeholder="Optional — adds Video tab to viewer" oninput="updatePdpExtraProp('videoUrl', this.value)" />
+          </div>
+          ${gal.map((gItem, i) => {
+            const gUrl = typeof gItem === "string" ? gItem : (gItem?.url || "");
+            const gCap = typeof gItem === "string" ? "" : (gItem?.caption || "");
+            return `<div class="block-card" style="padding:8px">
             <div class="block-head"><span>Gallery Photo ${i + 1}</span>
               <div style="display:flex;gap:4px">
                 <button class="mini-btn" title="Set as primary" onclick="promoteGalleryImage(${i})">★</button>
                 <button class="mini-btn danger" onclick="removePdpArr('gallery', ${i})">✕</button>
               </div>
             </div>
-            <input value="${esc(url)}" oninput="updatePdpArr('gallery', ${i}, this.value)" />
+            <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
+              <img src="${esc(gUrl)}" style="width:32px;height:32px;border-radius:5px;object-fit:cover;border:1px solid #e1e3e5;flex-shrink:0" />
+              <input value="${esc(gUrl)}" placeholder="Image URL" oninput="updateGalleryItem(${i}, 'url', this.value)" />
+            </div>
+            <input value="${esc(gCap)}" placeholder="Caption / alt text (optional)" oninput="updateGalleryItem(${i}, 'caption', this.value)" />
+          </div>`;
+          }).join("")}
+          <button class="add-sec-btn" onclick="addPdpArr('gallery', { url: '/images/lifestyle-morning.jpg', caption: '' })">+ Add gallery image</button>
+
+          ${subHeading("Sticky Stack Scroll Cards")}
+          <label class="field-toggle"><span>Enable Sticky Stack Showcase</span><input type="checkbox" ${extra.showStickyStack !== false ? "checked" : ""} onchange="updatePdpExtraProp('showStickyStack', this.checked)" /></label>
+          <div class="field"><label>Showcase Heading</label><input value="${esc(extra.stackHeading || "")}" placeholder="Inside ${esc(p.name)}" oninput="updatePdpExtraProp('stackHeading', this.value)" /></div>
+          ${(extra.stickyStack || []).map((c, i) => `<div class="block-card">
+            <div class="block-head"><span>Stack Card ${i + 1}</span>
+              <div style="display:flex;gap:2px">
+                <button class="mini-btn" ${i === 0 ? "disabled" : ""} onclick="movePdpStack(${i}, -1)">↑</button>
+                <button class="mini-btn" ${i === extra.stickyStack.length - 1 ? "disabled" : ""} onclick="movePdpStack(${i}, 1)">↓</button>
+                <button class="mini-btn danger" onclick="removePdpStack(${i})">✕</button>
+              </div>
+            </div>
+            <div class="field"><label>Eyebrow</label><input value="${esc(c.eyebrow)}" oninput="updPdpStack(${i},'eyebrow',this.value)" /></div>
+            <div class="field"><label>Title</label><input value="${esc(c.title)}" oninput="updPdpStack(${i},'title',this.value)" /></div>
+            <div class="field"><label>Description</label><textarea rows="2" oninput="updPdpStack(${i},'body',this.value)">${esc(c.body)}</textarea></div>
+            <div class="field"><label>Image URL</label><input value="${esc(c.imageUrl)}" oninput="updPdpStack(${i},'imageUrl',this.value)" /></div>
+            <div class="field"><label>Video URL (optional)</label><input value="${esc(c.videoUrl || "")}" placeholder="MP4 / YouTube" oninput="updPdpStack(${i},'videoUrl',this.value)" /></div>
+            <div class="field"><label>Theme</label><select onchange="updPdpStack(${i},'theme',this.value)"><option value="paper" ${c.theme === "paper" ? "selected" : ""}>Soft Paper</option><option value="white" ${c.theme === "white" ? "selected" : ""}>Pure White</option><option value="ocean" ${c.theme === "ocean" ? "selected" : ""}>Deep Ocean</option></select></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <input value="${esc(c.buttonLabel || "")}" placeholder="Btn label" oninput="updPdpStack(${i},'buttonLabel',this.value)" />
+              <input value="${esc(c.buttonHref || "")}" placeholder="Btn link" oninput="updPdpStack(${i},'buttonHref',this.value)" />
+            </div>
           </div>`).join("")}
-          <button class="add-sec-btn" onclick="addPdpArr('gallery', '/images/lifestyle-morning.jpg')">+ Add gallery image</button>
+          <button class="add-sec-btn" onclick="addPdpStack()">+ Add stack card</button>
+
+          ${subHeading("Specifications Table")}
+          ${(extra.specs || []).map((sp, i) => `<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:5px;margin-bottom:6px;align-items:center">
+            <input value="${esc(sp.label)}" placeholder="Label" oninput="updPdpSpec(${i},'label',this.value)" />
+            <input value="${esc(sp.value)}" placeholder="Value" oninput="updPdpSpec(${i},'value',this.value)" />
+            <button class="mini-btn danger" onclick="removePdpSpec(${i})">✕</button>
+          </div>`).join("")}
+          <button class="add-sec-btn" onclick="addPdpSpec()">+ Add specification row</button>
+
+          ${subHeading("What's in the Box")}
+          ${(extra.inBox || []).map((bx, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input value="${esc(bx)}" oninput="updPdpBox(${i},this.value)" /><button class="mini-btn danger" onclick="removePdpBox(${i})">✕</button></div>`).join("")}
+          <button class="add-sec-btn" onclick="addPdpBox()">+ Add box item</button>
+
+          ${subHeading("Custom Accordions")}
+          ${(extra.accordions || []).map((ac, i) => `<div class="block-card">
+            <div class="block-head"><span>Accordion ${i + 1}</span><button class="mini-btn danger" onclick="removePdpAcc(${i})">✕</button></div>
+            <div class="field"><label>Title</label><input value="${esc(ac.title)}" oninput="updPdpAcc(${i},'title',this.value)" /></div>
+            <div class="field" style="margin-bottom:0"><label>Details</label><textarea rows="2" oninput="updPdpAcc(${i},'body',this.value)">${esc(ac.body)}</textarea></div>
+          </div>`).join("")}
+          <button class="add-sec-btn" onclick="addPdpAcc()">+ Add accordion item</button>
 
           ${subHeading("Finishes")}
           ${fins.map((f, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input value="${esc(f)}" oninput="updatePdpArr('finishes', ${i}, this.value)" /><button class="mini-btn danger" onclick="removePdpArr('finishes', ${i})">✕</button></div>`).join("")}
@@ -903,7 +1070,7 @@
           <button class="add-sec-btn" onclick="pickingPdpSection=true;renderSidebar()">+ Add section to this product</button>
 
           ${subHeading("Product Page Layout")}
-          ${fieldSelect("pdp_default_view", "Default media view", [["3d","Interactive 3D View"],["photo","Studio Photo"]])}
+          ${fieldSelect("pdp_default_view", "Default media view", [["3d","Interactive 3D View"],["photo","Studio Photo"],["video","Product Video"]])}
           <label class="field-toggle"><span>Show specifications table</span><input type="checkbox" ${draft.pdp_show_specs !== "0" ? "checked" : ""} onchange="setKey('pdp_show_specs', this.checked ? '1' : '0')" /></label>
           <label class="field-toggle"><span>Show care &amp; delivery accordions</span><input type="checkbox" ${draft.pdp_show_accordions !== "0" ? "checked" : ""} onchange="setKey('pdp_show_accordions', this.checked ? '1' : '0')" /></label>
           <label class="field-toggle"><span>Show related editions</span><input type="checkbox" ${draft.pdp_show_related !== "0" ? "checked" : ""} onchange="setKey('pdp_show_related', this.checked ? '1' : '0')" /></label>
@@ -957,8 +1124,133 @@
     function getPdpExtra(slug) {
       try {
         const parsed = JSON.parse(draft[`pdp_extra_${slug}`] || "{}");
-        return { links: Array.isArray(parsed.links) ? parsed.links : [], sections: Array.isArray(parsed.sections) ? parsed.sections : [] };
-      } catch { return { links: [], sections: [] }; }
+        return {
+          ...parsed,
+          links: Array.isArray(parsed.links) ? parsed.links : [],
+          sections: Array.isArray(parsed.sections) ? parsed.sections : [],
+          stickyStack: Array.isArray(parsed.stickyStack) ? parsed.stickyStack : [],
+          specs: Array.isArray(parsed.specs) ? parsed.specs : [],
+          inBox: Array.isArray(parsed.inBox) ? parsed.inBox : [],
+          accordions: Array.isArray(parsed.accordions) ? parsed.accordions : [],
+        };
+      } catch {
+        return { links: [], sections: [], stickyStack: [], specs: [], inBox: [], accordions: [] };
+      }
+    }
+    function updatePdpExtraProp(prop, val) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex[prop] = val;
+      savePdpExtra(slug, ex);
+    }
+    function updateGalleryItem(idx, key, val) {
+      if (!activeProductDraft || !Array.isArray(activeProductDraft.gallery)) return;
+      const cur = activeProductDraft.gallery[idx];
+      const obj = typeof cur === "string" ? { url: cur, caption: "" } : { ...(cur || { url: "", caption: "" }) };
+      obj[key] = val;
+      activeProductDraft.gallery[idx] = obj;
+      setPdpField("gallery", activeProductDraft.gallery);
+    }
+    function addPdpStack() {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.stickyStack.push({
+        eyebrow: `0${ex.stickyStack.length + 1} · Feature`,
+        title: "Built for calm daily comfort.",
+        body: "Describe what makes this edition special for homeowners.",
+        imageUrl: activeProductDraft.image_url || "/images/lifestyle-morning.jpg",
+        videoUrl: "",
+        theme: ex.stickyStack.length % 2 === 0 ? "paper" : "ocean",
+        buttonLabel: "",
+        buttonHref: "",
+      });
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function updPdpStack(idx, key, val) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      if (!ex.stickyStack[idx]) return;
+      ex.stickyStack[idx][key] = val;
+      savePdpExtra(slug, ex);
+    }
+    function movePdpStack(idx, dir) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      const j = idx + dir;
+      if (j < 0 || j >= ex.stickyStack.length) return;
+      [ex.stickyStack[idx], ex.stickyStack[j]] = [ex.stickyStack[j], ex.stickyStack[idx]];
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function removePdpStack(idx) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.stickyStack.splice(idx, 1);
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function addPdpSpec() {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.specs.push({ label: "Detail", value: "Value" });
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function updPdpSpec(idx, key, val) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      if (!ex.specs[idx]) return;
+      ex.specs[idx][key] = val;
+      savePdpExtra(slug, ex);
+    }
+    function removePdpSpec(idx) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.specs.splice(idx, 1);
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function addPdpBox() {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.inBox.push("Item name");
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function updPdpBox(idx, val) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.inBox[idx] = val;
+      savePdpExtra(slug, ex);
+    }
+    function removePdpBox(idx) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.inBox.splice(idx, 1);
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function addPdpAcc() {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.accordions.push({ title: "New detail", body: "Add helpful product or installation guidance." });
+      savePdpExtra(slug, ex);
+      renderSidebar();
+    }
+    function updPdpAcc(idx, key, val) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      if (!ex.accordions[idx]) return;
+      ex.accordions[idx][key] = val;
+      savePdpExtra(slug, ex);
+    }
+    function removePdpAcc(idx) {
+      const slug = activeProductDraft.slug;
+      const ex = getPdpExtra(slug);
+      ex.accordions.splice(idx, 1);
+      savePdpExtra(slug, ex);
+      renderSidebar();
     }
     function savePdpExtra(slug, extra) {
       draft[`pdp_extra_${slug}`] = JSON.stringify(extra);
@@ -986,8 +1278,11 @@
     function promoteGalleryImage(idx) {
       if (!activeProductDraft || !Array.isArray(activeProductDraft.gallery)) return;
       const oldMain = activeProductDraft.image_url;
-      activeProductDraft.image_url = activeProductDraft.gallery[idx];
-      activeProductDraft.gallery[idx] = oldMain;
+      const target = activeProductDraft.gallery[idx];
+      const targetUrl = typeof target === "string" ? target : (target?.url || "");
+      if (!targetUrl) return;
+      activeProductDraft.image_url = targetUrl;
+      activeProductDraft.gallery[idx] = typeof target === "string" ? oldMain : { ...target, url: oldMain };
       setPdpField("image_url", activeProductDraft.image_url);
       renderSidebar();
     }

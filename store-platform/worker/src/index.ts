@@ -49,6 +49,7 @@ async function ensureSchema(db: D1Database): Promise<void> {
     `CREATE TABLE IF NOT EXISTS inquiries (id TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, topic TEXT NOT NULL DEFAULT 'Private Consultation', message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
     `CREATE TABLE IF NOT EXISTS newsletter_subscribers (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
     `CREATE TABLE IF NOT EXISTS store_audit_logs (id TEXT PRIMARY KEY, actor_email TEXT, action TEXT NOT NULL, target TEXT, details TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+    `CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, product_slug TEXT, author_name TEXT NOT NULL, author_city TEXT, author_email TEXT, order_number TEXT, rating INTEGER NOT NULL DEFAULT 5, title TEXT, body TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'website', is_verified INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
   ];
   for (const sql of ddl) await db.prepare(sql).run();
 
@@ -193,10 +194,23 @@ async function ensureSchema(db: D1Database): Promise<void> {
     ["hero_title", "Your rooftop tank, effortlessly full."],
     ["hero_subtitle", "Never run dry in the morning or climb to check the roof again. AquaControl refills automatically, stops overflow cleanly, and protects your pump around the clock."],
     ["hero_image_url", "/images/hero-home.jpg"],
+    ["hero_media_type", "image"],
+    ["hero_video_url", ""],
+    ["hero_video_overlay", "0.45"],
+    ["hero_3d_enabled", "1"],
+    ["hero_3d_intensity", "balanced"],
     ["hero_cta_primary_text", "Shop Editions"],
     ["hero_cta_primary_link", "#collection"],
     ["hero_cta_secondary_text", "See How It Works"],
     ["hero_cta_secondary_link", "#how"],
+    ["hero_buttons", JSON.stringify([
+      { label: "Shop Editions", href: "#collection", style: "light" },
+      { label: "See How It Works", href: "#how", style: "outline-light" },
+    ])],
+    ["show_reviews", "1"],
+    ["reviews_kicker", "Verified Homeowner Reviews"],
+    ["reviews_heading", "Honest words from real homes."],
+    ["reviews_sub", "Every review here is submitted by an actual customer and moderated before publishing. No fabricated quotes."],
     ["statement_quote", "“The finest home systems disappear into your routine. You simply turn on the tap — and water is always there.”"],
     ["statement_cite", "AquaControl Design Philosophy"],
     ["footer_tagline", "Quietly perfecting rooftop water management for modern homes, villas, and estates."],
@@ -382,6 +396,7 @@ export default {
           pathname === "/styles.css" ||
           pathname === "/app.js" ||
           pathname === "/scene3d.js" ||
+          pathname === "/hero3d.js" ||
           pathname === "/product3d.js" ||
           pathname === "/qr.js")
       ) {
@@ -716,6 +731,90 @@ export default {
         if (!email.includes("@")) return json({ error: "Enter a valid email address." }, 400);
         await env.STORE_DB.prepare(`INSERT OR IGNORE INTO newsletter_subscribers (id, email) VALUES (?, ?)`).bind(crypto.randomUUID(), email).run();
         return json({ ok: true }, 201);
+      }
+
+      // Genuine Customer Reviews API (only approved reviews are public; verified when order matches)
+      if (pathname === "/api/store/reviews" && method === "GET") {
+        const productSlug = (url.searchParams.get("product") ?? "").trim().toLowerCase();
+        const rows = productSlug
+          ? await env.STORE_DB.prepare(
+              `SELECT id, product_slug, author_name, author_city, rating, title, body, source, is_verified, created_at
+               FROM reviews WHERE status = 'approved' AND (product_slug = ? OR product_slug IS NULL OR product_slug = '')
+               ORDER BY is_verified DESC, created_at DESC LIMIT 60`
+            )
+              .bind(productSlug)
+              .all<Record<string, unknown>>()
+          : await env.STORE_DB.prepare(
+              `SELECT id, product_slug, author_name, author_city, rating, title, body, source, is_verified, created_at
+               FROM reviews WHERE status = 'approved'
+               ORDER BY is_verified DESC, created_at DESC LIMIT 60`
+            ).all<Record<string, unknown>>();
+        const list = rows.results;
+        const count = list.length;
+        const avg = count ? Math.round((list.reduce((s, r) => s + Number(r.rating || 5), 0) / count) * 10) / 10 : 0;
+        const verifiedCount = list.filter((r) => Number(r.is_verified) === 1).length;
+        return json({ reviews: list, summary: { count, average: avg, verifiedCount } });
+      }
+
+      if (pathname === "/api/store/reviews" && method === "POST") {
+        const b = (await req.json().catch(() => ({}))) as {
+          productSlug?: string;
+          authorName?: string;
+          authorCity?: string;
+          authorEmail?: string;
+          orderNumber?: string;
+          rating?: number;
+          title?: string;
+          body?: string;
+        };
+        const authorName = String(b.authorName ?? "").trim().slice(0, 80);
+        const body = String(b.body ?? "").trim().slice(0, 1200);
+        const authorEmail = String(b.authorEmail ?? "").trim().toLowerCase().slice(0, 120);
+        const orderNumber = String(b.orderNumber ?? "").trim().toUpperCase().slice(0, 40);
+        const rating = Math.max(1, Math.min(5, Math.round(Number(b.rating ?? 5))));
+        if (!authorName || body.length < 10) {
+          return json({ error: "Please enter your name and share at least 10 characters of honest feedback." }, 400);
+        }
+
+        // Check if this reviewer is a genuine verified buyer in our isolated store orders DB
+        let isVerified = 0;
+        if (orderNumber && authorEmail) {
+          const ord = await env.STORE_DB.prepare(
+            `SELECT id FROM orders WHERE order_number = ? AND lower(customer_email) = ? AND fulfillment_status <> 'cancelled'`
+          )
+            .bind(orderNumber, authorEmail)
+            .first();
+          if (ord) isVerified = 1;
+        }
+
+        const id = crypto.randomUUID();
+        await env.STORE_DB.prepare(
+          `INSERT INTO reviews (id, product_slug, author_name, author_city, author_email, order_number, rating, title, body, source, is_verified, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'website', ?, 'pending')`
+        )
+          .bind(
+            id,
+            String(b.productSlug ?? "").trim().toLowerCase() || null,
+            authorName,
+            String(b.authorCity ?? "").trim().slice(0, 60) || null,
+            authorEmail || null,
+            orderNumber || null,
+            rating,
+            String(b.title ?? "").trim().slice(0, 120) || null,
+            body,
+            isVerified
+          )
+          .run();
+        return json(
+          {
+            ok: true,
+            verified: isVerified === 1,
+            message: isVerified
+              ? "Thank you! Your verified purchase review has been submitted and will appear once approved."
+              : "Thank you for your review! It has been submitted for moderation before publishing.",
+          },
+          201
+        );
       }
 
       // ─────────────────────────────────────────────────────────────────────
@@ -1072,6 +1171,59 @@ export default {
         if (pathname === "/api/store-admin/audit-logs" && method === "GET") {
           const rows = await env.STORE_DB.prepare(`SELECT * FROM store_audit_logs ORDER BY created_at DESC LIMIT 100`).all();
           return json({ logs: rows.results });
+        }
+
+        // Admin Genuine Reviews Moderation & Entry
+        if (pathname === "/api/store-admin/reviews" && method === "GET") {
+          const rows = await env.STORE_DB.prepare(`SELECT * FROM reviews ORDER BY created_at DESC LIMIT 200`).all();
+          return json({ reviews: rows.results });
+        }
+
+        if (pathname === "/api/store-admin/reviews" && method === "POST") {
+          const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+          const authorName = String(b.authorName ?? "").trim();
+          const body = String(b.body ?? "").trim();
+          if (!authorName || body.length < 6) return json({ error: "Author name and review text are required." }, 400);
+          const id = crypto.randomUUID();
+          await env.STORE_DB.prepare(
+            `INSERT INTO reviews (id, product_slug, author_name, author_city, order_number, rating, title, body, source, is_verified, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')`
+          )
+            .bind(
+              id,
+              String(b.productSlug ?? "").trim().toLowerCase() || null,
+              authorName,
+              String(b.authorCity ?? "").trim() || null,
+              String(b.orderNumber ?? "").trim().toUpperCase() || null,
+              Math.max(1, Math.min(5, Math.round(Number(b.rating ?? 5)))),
+              String(b.title ?? "").trim() || null,
+              body,
+              String(b.source ?? "direct").trim(),
+              b.isVerified ? 1 : 0
+            )
+            .run();
+          await audit(env.STORE_DB, admin.email, "review.created", id, `${authorName} (${b.source ?? "direct"})`);
+          return json({ ok: true, id }, 201);
+        }
+
+        const revMatch = pathname.match(/^\/api\/store-admin\/reviews\/([^/]+)$/);
+        if (revMatch && method === "PATCH") {
+          const id = decodeURIComponent(revMatch[1]);
+          const b = (await req.json().catch(() => ({}))) as { status?: string; isVerified?: boolean };
+          const st = ["pending", "approved", "rejected"].includes(String(b.status)) ? String(b.status) : null;
+          await env.STORE_DB.prepare(
+            `UPDATE reviews SET status = COALESCE(?, status), is_verified = COALESCE(?, is_verified) WHERE id = ?`
+          )
+            .bind(st, b.isVerified !== undefined ? (b.isVerified ? 1 : 0) : null, id)
+            .run();
+          await audit(env.STORE_DB, admin.email, "review.moderated", id, `${st ?? ""}`);
+          return json({ ok: true });
+        }
+        if (revMatch && method === "DELETE") {
+          const id = decodeURIComponent(revMatch[1]);
+          await env.STORE_DB.prepare(`DELETE FROM reviews WHERE id = ?`).bind(id).run();
+          await audit(env.STORE_DB, admin.email, "review.deleted", id);
+          return json({ deleted: true });
         }
 
         // In-panel Google Authenticator rotation (when already logged in)

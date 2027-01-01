@@ -29,7 +29,7 @@ function saveCart() {
 }
 
 function closeAllOverlays() {
-  ["overlay", "cart-drawer", "qv-modal", "checkout-modal", "account-modal"].forEach((id) => {
+  ["overlay", "cart-drawer", "qv-modal", "checkout-modal", "account-modal", "review-modal"].forEach((id) => {
     document.getElementById(id)?.classList.remove("open");
   });
 }
@@ -80,16 +80,100 @@ function applySiteSettings(s) {
   setLink("nav-link-3", s.nav_link_3_text, s.nav_link_3_href);
   setLink("nav-link-4", s.nav_link_4_text, s.nav_link_4_href);
 
-  // Hero
+  // Hero copy + media mode (Image / Video / Pure Three.js 3D)
   setText("hero-eyebrow", s.hero_eyebrow);
   setText("hero-title", s.hero_title);
   setText("hero-subtitle", s.hero_subtitle);
-  if (s.hero_image_url) {
-    const hm = document.getElementById("hero-media");
-    if (hm) hm.style.backgroundImage = `url("${s.hero_image_url}")`;
+
+  const heroMedia = document.getElementById("hero-media");
+  const heroVideo = document.getElementById("hero-video");
+  const heroEmbedWrap = document.getElementById("hero-embed-wrap");
+  const heroEmbed = document.getElementById("hero-embed");
+  const heroScrim = document.getElementById("hero-scrim");
+  const mediaType = ["image", "video", "3d"].includes(s.hero_media_type) ? s.hero_media_type : "image";
+  const imgUrl = s.hero_image_url || "/images/hero-home.jpg";
+
+  if (heroMedia) {
+    heroMedia.style.backgroundImage = `url("${imgUrl}")`;
+    heroMedia.style.display = mediaType === "image" ? "block" : "none";
   }
-  setLink("hero-cta-primary", s.hero_cta_primary_text, s.hero_cta_primary_link);
-  setLink("hero-cta-secondary", s.hero_cta_secondary_text, s.hero_cta_secondary_link);
+
+  const videoUrl = (s.hero_video_url || "").trim();
+  const embedSrc = mediaType === "video" ? toVideoEmbedUrl(videoUrl) : "";
+  if (heroVideo && heroEmbedWrap && heroEmbed) {
+    if (mediaType === "video" && videoUrl && !embedSrc) {
+      if (heroVideo.getAttribute("data-src") !== videoUrl) {
+        heroVideo.src = videoUrl;
+        heroVideo.setAttribute("data-src", videoUrl);
+      }
+      heroVideo.poster = imgUrl;
+      heroVideo.style.display = "block";
+      heroVideo.play?.().catch(() => {});
+      heroEmbedWrap.style.display = "none";
+      heroEmbed.src = "";
+    } else if (mediaType === "video" && embedSrc) {
+      heroVideo.style.display = "none";
+      heroVideo.pause?.();
+      heroEmbedWrap.style.display = "block";
+      if (heroEmbed.getAttribute("data-src") !== embedSrc) {
+        heroEmbed.src = embedSrc;
+        heroEmbed.setAttribute("data-src", embedSrc);
+      }
+    } else {
+      heroVideo.style.display = "none";
+      heroVideo.pause?.();
+      heroEmbedWrap.style.display = "none";
+      if (heroEmbed.src) heroEmbed.src = "";
+      if (mediaType === "video" && heroMedia) heroMedia.style.display = "block";
+    }
+  }
+
+  if (heroScrim) {
+    const ov = s.hero_video_overlay !== undefined && s.hero_video_overlay !== ""
+      ? Math.max(0.08, Math.min(0.9, Number(s.hero_video_overlay)))
+      : 0.45;
+    heroScrim.style.background =
+      `linear-gradient(180deg, rgba(6,24,36,${(ov * 0.45).toFixed(2)}) 0%, rgba(6,24,36,${(ov * 0.25).toFixed(2)}) 38%, rgba(6,24,36,${Math.min(0.92, ov + 0.34).toFixed(2)}) 100%),` +
+      `linear-gradient(90deg, rgba(6,24,36,${Math.min(0.86, ov + 0.2).toFixed(2)}) 0%, rgba(6,24,36,${(ov * 0.25).toFixed(2)}) 58%, rgba(6,24,36,0) 100%)`;
+  }
+
+  // Update Three.js 3D scroll-motion hero layer live
+  if (window.hero3DController) window.hero3DController.update(s);
+
+  // Dynamic Hero Buttons (add/remove unlimited buttons; falls back to legacy primary/secondary)
+  const heroActions = document.getElementById("hero-actions");
+  if (heroActions) {
+    let heroBtns = null;
+    if (s.hero_buttons !== undefined && s.hero_buttons !== "") {
+      try { heroBtns = JSON.parse(s.hero_buttons); } catch {}
+    }
+    if (!Array.isArray(heroBtns)) {
+      heroBtns = [];
+      if (s.hero_cta_primary_text !== "") heroBtns.push({ label: s.hero_cta_primary_text || "Shop Editions", href: s.hero_cta_primary_link || "#collection", style: "light" });
+      if (s.hero_cta_secondary_text !== "") heroBtns.push({ label: s.hero_cta_secondary_text || "See How It Works", href: s.hero_cta_secondary_link || "#how", style: "outline-light" });
+    }
+    heroActions.innerHTML = renderButtonList(heroBtns, true);
+  }
+
+  // Dynamic Buttons for all other built-in sections
+  const secBtnMap = [
+    ["spec-strip-btns", s.spec_strip_buttons, false],
+    ["collection-btns", s.collection_buttons, false],
+    ["demo3d-btns", s.demo_3d_buttons, false],
+    ["how-btns", s.how_it_works_buttons, true],
+    ["reviews-btns", s.reviews_buttons, false],
+    ["statement-btns", s.statement_buttons, s.statement_theme === "ocean"],
+    ["track-btns", s.track_buttons, false],
+    ["concierge-btns", s.concierge_buttons, false],
+    ["newsletter-btns", s.newsletter_buttons, false],
+  ];
+  for (const [elId, raw, darkBg] of secBtnMap) {
+    const mount = document.getElementById(elId);
+    if (!mount) continue;
+    let arr = [];
+    try { arr = JSON.parse(raw || "[]"); } catch {}
+    mount.innerHTML = Array.isArray(arr) && arr.length ? renderButtonList(arr, darkBg) : "";
+  }
 
   // Spec strip (all 4 cards)
   for (let i = 1; i <= 4; i++) {
@@ -187,12 +271,18 @@ function applySiteSettings(s) {
     grid.classList.add(`cols-${cols}`);
   }
 
+  // Genuine Reviews headings & visibility
+  setText("reviews-kicker", s.reviews_kicker);
+  setText("reviews-heading", s.reviews_heading);
+  setText("reviews-sub", s.reviews_sub);
+
   // Section visibility toggles
   setShow("announcement-bar", s.show_announcement);
   setShow("sec-spec-strip", s.show_spec_strip);
   setShow("collection", s.show_collection);
   setShow("demo-3d", s.show_demo_3d);
   setShow("how", s.show_how_it_works);
+  setShow("reviews", s.show_reviews);
   setShow("sec-statement", s.show_statement);
   setShow("sec-track-block", s.show_track);
   setShow("concierge", s.show_concierge);
@@ -236,22 +326,125 @@ function escHtml(v) {
   return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function renderCustomButtons(btns, darkBg) {
+function toVideoEmbedUrl(raw) {
+  const url = String(raw || "").trim();
+  if (!url) return "";
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}?autoplay=1&mute=1&loop=1&playlist=${yt[1]}&controls=0&playsinline=1&rel=0&modestbranding=1`;
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1&muted=1&loop=1&background=1`;
+  return "";
+}
+
+function renderButtonList(btns, darkBg) {
   if (!Array.isArray(btns) || !btns.length) return "";
-  return `<div class="cs-btns">${btns
+  return btns
     .map((b) => {
-      const st = b.style || "dark";
-      const cls =
-        st === "outline"
-          ? darkBg ? "btn btn-outline-light" : "btn btn-outline"
-          : st === "light"
-          ? "btn btn-light"
-          : darkBg ? "btn btn-light" : "btn btn-dark";
+      const st = b.style || (darkBg ? "light" : "dark");
+      let cls = "btn ";
+      if (st === "link") cls += "btn-link-inline";
+      else if (st === "outline-light" || (st === "outline" && darkBg)) cls += "btn-outline-light";
+      else if (st === "outline") cls += "btn-outline";
+      else if (st === "light") cls += "btn-light";
+      else cls += darkBg ? "btn-light" : "btn-dark";
       const href = escHtml(b.href || "#collection");
-      const ext = href.startsWith("http") ? ` target="_blank" rel="noopener"` : "";
+      const ext = b.newTab || href.startsWith("http") ? ` target="_blank" rel="noopener"` : "";
       return `<a href="${href}" class="${cls}"${ext}>${escHtml(b.label || "Learn more")}</a>`;
     })
-    .join("")}</div>`;
+    .join("");
+}
+
+function renderCustomButtons(btns, darkBg) {
+  if (!Array.isArray(btns) || !btns.length) return "";
+  return `<div class="cs-btns">${renderButtonList(btns, darkBg)}</div>`;
+}
+
+// Genuine Verified Customer Reviews (from D1 reviews table; never fabricated)
+async function loadReviews() {
+  const mount = document.getElementById("reviews-mount");
+  const sumEl = document.getElementById("reviews-summary");
+  if (!mount) return;
+  try {
+    const res = await fetch("/api/store/reviews");
+    const d = await res.json();
+    const list = d.reviews || [];
+    const sum = d.summary || { count: 0, average: 0, verifiedCount: 0 };
+    if (!list.length) {
+      if (sumEl) sumEl.style.display = "none";
+      mount.innerHTML = `
+        <div class="reviews-empty">
+          <h3>No published reviews yet</h3>
+          <p>We only display genuine reviews written by real homeowners and verified buyers — never placeholder ratings. Purchased an AquaControl edition? Share your experience.</p>
+          <button type="button" class="btn btn-outline" onclick="openReviewModal()">Be the first to review</button>
+        </div>`;
+      return;
+    }
+    if (sumEl) {
+      const fullStars = Math.round(sum.average);
+      sumEl.style.display = "inline-flex";
+      sumEl.innerHTML = `<span class="stars">${"★".repeat(fullStars)}${"☆".repeat(Math.max(0, 5 - fullStars))}</span> ${sum.average.toFixed(1)} · ${sum.count} review${sum.count === 1 ? "" : "s"}${sum.verifiedCount ? ` (${sum.verifiedCount} verified)` : ""}`;
+    }
+    mount.innerHTML = `<div class="reviews-grid">${list
+      .map((r) => {
+        const n = Math.max(1, Math.min(5, Number(r.rating || 5)));
+        const dt = String(r.created_at || "").slice(0, 10);
+        return `<article class="review-card">
+          <div>
+            <div class="review-stars" aria-label="${n} out of 5 stars">${"★".repeat(n)}${"☆".repeat(5 - n)}</div>
+            ${r.title ? `<div class="review-title">${escHtml(r.title)}</div>` : ""}
+            <p class="review-body">“${escHtml(r.body)}”</p>
+          </div>
+          <div class="review-meta">
+            <div class="review-author">
+              <strong>${escHtml(r.author_name)}</strong>
+              <span>${[r.author_city, dt].filter(Boolean).map(escHtml).join(" · ") || "Customer"}</span>
+            </div>
+            ${Number(r.is_verified) === 1 ? `<span class="verified-badge">✓ Verified Purchase</span>` : ""}
+          </div>
+        </article>`;
+      })
+      .join("")}</div>`;
+  } catch {
+    mount.innerHTML = `<div class="reviews-empty"><p>Reviews are temporarily unavailable.</p></div>`;
+  }
+}
+
+function openReviewModal() {
+  const sel = document.getElementById("rv-product");
+  if (sel && sel.options.length <= 1 && state.products.length) {
+    sel.innerHTML = `<option value="">General experience</option>` + state.products.map((p) => `<option value="${escHtml(p.slug)}">${escHtml(p.name)}</option>`).join("");
+  }
+  const res = document.getElementById("rv-result");
+  if (res) res.innerHTML = "";
+  showModal("review-modal");
+}
+
+async function submitReview(e) {
+  e.preventDefault();
+  const out = document.getElementById("rv-result");
+  out.innerHTML = "";
+  try {
+    const res = await fetch("/api/store/reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        authorName: document.getElementById("rv-name").value.trim(),
+        authorCity: document.getElementById("rv-city").value.trim(),
+        rating: Number(document.getElementById("rv-rating").value),
+        productSlug: document.getElementById("rv-product").value,
+        title: document.getElementById("rv-title").value.trim(),
+        body: document.getElementById("rv-body").value.trim(),
+        orderNumber: document.getElementById("rv-order").value.trim(),
+        authorEmail: document.getElementById("rv-email").value.trim(),
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "Could not submit review");
+    e.target.reset();
+    out.innerHTML = `<div class="status-box status-ok">${escHtml(d.message)}</div>`;
+  } catch (err) {
+    out.innerHTML = `<div class="status-box status-err">${escHtml(err.message)}</div>`;
+  }
 }
 
 function renderCustomSections(s) {
@@ -364,6 +557,7 @@ async function bootstrap() {
     renderProducts();
     saveCart();
     initShowcase3D();
+    loadReviews();
     await loadCurrentUser();
     if (new URLSearchParams(location.search).get("openBag") === "1") {
       openCart();

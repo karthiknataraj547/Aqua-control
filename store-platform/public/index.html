@@ -54,17 +54,22 @@
     </div>
   </div>
 
-  <!-- Elevated Full-Bleed Architectural Hero -->
+  <!-- Elevated Full-Bleed Architectural Hero (Image / Video / Three.js 3D Scroll Motion) -->
   <header class="hero" id="top">
     <div class="hero-media" id="hero-media"></div>
-    <div class="hero-scrim"></div>
+    <video class="hero-video" id="hero-video" autoplay muted loop playsinline preload="metadata" style="display:none"></video>
+    <div class="hero-embed-wrap" id="hero-embed-wrap" style="display:none" aria-hidden="true">
+      <iframe id="hero-embed" title="Hero background video" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </div>
+    <canvas id="hero-3d-canvas" class="hero-3d-canvas" aria-hidden="true"></canvas>
+    <div class="hero-scrim" id="hero-scrim"></div>
     <div class="hero-content" id="hero-content">
       <div class="hero-kicker" id="hero-eyebrow">SMART OVERHEAD TANK CONTROLLER</div>
       <h1 class="serif" id="hero-title">Your rooftop tank, effortlessly full.</h1>
       <p class="hero-sub" id="hero-subtitle">
         Never run dry in the morning or climb to check the roof again. AquaControl refills automatically, stops overflow cleanly, and protects your pump around the clock.
       </p>
-      <div class="hero-actions">
+      <div class="hero-actions" id="hero-actions">
         <a href="#collection" class="btn btn-light" id="hero-cta-primary">Shop Editions</a>
         <a href="#how" class="btn btn-outline-light" id="hero-cta-secondary">See How It Works</a>
       </div>
@@ -93,6 +98,7 @@
       <div class="spec-item"><strong id="spec-3-t">Pump Protection</strong><span id="spec-3-d">Dry-run safeguard extends motor life</span></div>
       <div class="spec-item"><strong id="spec-4-t">3–5 Year Warranty</strong><span id="spec-4-d">Insured doorstep delivery across India</span></div>
     </div>
+    <div class="wrap sec-dynamic-btns" id="spec-strip-btns"></div>
   </div>
 
   <!-- Seamless Studio Edition Gallery -->
@@ -114,6 +120,7 @@
       <div class="products-grid cols-2" id="products-grid">
         <p style="color:var(--ink-3)">Loading collection…</p>
       </div>
+      <div class="sec-dynamic-btns" id="collection-btns"></div>
     </div>
   </section>
 
@@ -151,6 +158,7 @@
             <button class="btn btn-outline btn-sm" id="btn-demo-halo" onclick="toggleDemoHalo()">Toggle status glow</button>
             <a class="btn btn-dark btn-sm" id="demo-pdp-link" href="/products/aquacontrol-home">Open product page →</a>
           </div>
+          <div class="sec-dynamic-btns" id="demo3d-btns"></div>
         </div>
       </div>
     </div>
@@ -200,7 +208,29 @@
             </div>
           </button>
         </div>
+        <div class="sec-dynamic-btns sec-btns-dark" id="how-btns"></div>
       </div>
+    </div>
+  </section>
+
+  <!-- Genuine Verified Homeowner Reviews -->
+  <section class="reviews-section" id="reviews" data-section-id="reviews">
+    <div class="wrap">
+      <div class="reviews-head" data-reveal>
+        <div>
+          <div class="kicker" id="reviews-kicker">Verified Homeowner Reviews</div>
+          <h2 class="h2" id="reviews-heading">Honest words from real homes.</h2>
+          <p class="sub" id="reviews-sub">Every review here is submitted by an actual customer and moderated before publishing. No fabricated quotes.</p>
+        </div>
+        <div class="reviews-head-actions">
+          <div class="reviews-summary" id="reviews-summary" style="display:none"></div>
+          <button type="button" class="btn btn-dark" onclick="openReviewModal()">Write a review</button>
+        </div>
+      </div>
+      <div id="reviews-mount">
+        <div class="reviews-empty">Loading verified reviews…</div>
+      </div>
+      <div class="sec-dynamic-btns" id="reviews-btns"></div>
     </div>
   </section>
 
@@ -210,6 +240,7 @@
       “The finest home systems disappear into your routine. You simply turn on the tap — and water is always there.”
     </blockquote>
     <cite id="statement-cite">AquaControl Design Philosophy</cite>
+    <div class="sec-dynamic-btns" id="statement-btns" style="justify-content:center"></div>
   </section>
 
   <!-- Order Tracking & Consultation -->
@@ -226,6 +257,7 @@
             <button type="submit" class="btn btn-dark" id="track-btn">Check status</button>
           </form>
           <div id="track-result"></div>
+          <div class="sec-dynamic-btns" id="track-btns"></div>
         </div>
 
         <div class="service-block" id="concierge" data-reveal>
@@ -242,6 +274,7 @@
             <button type="submit" class="btn btn-outline" id="con-btn">Request callback</button>
           </form>
           <div id="inq-result"></div>
+          <div class="sec-dynamic-btns" id="concierge-btns"></div>
         </div>
       </div>
     </div>
@@ -259,6 +292,7 @@
         <button type="submit" class="btn btn-dark" id="nl-btn">Subscribe</button>
       </form>
     </div>
+    <div class="wrap sec-dynamic-btns" id="newsletter-btns"></div>
   </div>
   </div><!-- /#cms-sections-root -->
 
@@ -369,8 +403,48 @@
     <div id="account-body"></div>
   </div>
 
+  <!-- Genuine Verified Review Submission Modal -->
+  <div class="modal" id="review-modal" style="width:min(520px,94vw)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div>
+        <h3 style="font-size:20px;font-weight:600">Share your honest review</h3>
+        <p style="font-size:12.5px;color:var(--ink-3);margin-top:2px">Reviews are moderated before publishing. Include your order number &amp; email to receive a Verified Purchase badge.</p>
+      </div>
+      <button class="icon-btn" onclick="closeAllOverlays()" aria-label="Close review form">×</button>
+    </div>
+    <form onsubmit="submitReview(event)">
+      <div class="field-row">
+        <div class="field"><label>Your name</label><input id="rv-name" required maxlength="80" placeholder="Full name" /></div>
+        <div class="field"><label>City (optional)</label><input id="rv-city" maxlength="60" placeholder="e.g. Bengaluru" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Rating</label>
+          <select id="rv-rating">
+            <option value="5">5 — Excellent</option>
+            <option value="4">4 — Good</option>
+            <option value="3">3 — Average</option>
+            <option value="2">2 — Fair</option>
+            <option value="1">1 — Poor</option>
+          </select>
+        </div>
+        <div class="field"><label>Edition (optional)</label><select id="rv-product"><option value="">General experience</option></select></div>
+      </div>
+      <div class="field"><label>Short headline (optional)</label><input id="rv-title" maxlength="120" placeholder="Sum up your experience" /></div>
+      <div class="field"><label>Your review</label><textarea id="rv-body" rows="4" required minlength="10" maxlength="1200" placeholder="Tell other homeowners what worked well or could be better."></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Order number (for Verified badge)</label><input id="rv-order" placeholder="AQC-WEB-2026-XXXX" /></div>
+        <div class="field"><label>Order email (not shown publicly)</label><input id="rv-email" type="email" placeholder="you@example.com" /></div>
+      </div>
+      <div id="rv-result"></div>
+      <button type="submit" class="btn btn-dark" style="width:100%;margin-top:6px">Submit review</button>
+    </form>
+  </div>
+
   <div class="toast" id="toast"></div>
 
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="/hero3d.js"></script>
   <script src="/product3d.js"></script>
   <script src="/scene3d.js"></script>
   <script src="/app.js"></script>

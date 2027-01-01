@@ -18,7 +18,7 @@
     .crumbs a:hover { color: var(--ink); }
     .pdp-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 56px; align-items: start; }
     .viewer-box { position: relative; border-radius: 18px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); aspect-ratio: 4 / 3.6; }
-    .viewer-box img, .viewer-box canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .viewer-box img, .viewer-box canvas, .viewer-box video, .viewer-box iframe { width: 100%; height: 100%; object-fit: cover; display: block; border: 0; }
     .viewer-box canvas { cursor: grab; touch-action: none; }
     .viewer-box canvas:active { cursor: grabbing; }
     .viewer-toggle {
@@ -42,7 +42,45 @@
     }
     .thumb-btn.active { border-color: var(--ink); }
     .thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-caption { font-size: 12px; color: var(--ink-3); margin-top: 8px; min-height: 16px; }
     .custom-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+    /* Sticky Stack Scrolling Showcase */
+    .stack-section { margin-top: 96px; padding-top: 24px; }
+    .stack-head { max-width: 680px; margin-bottom: 40px; }
+    .stack-list { position: relative; display: flex; flex-direction: column; gap: 28px; padding-bottom: 48px; }
+    .stack-card {
+      position: sticky;
+      top: calc(84px + var(--idx, 0) * 18px);
+      z-index: calc(10 + var(--idx, 0));
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 1.08fr;
+      min-height: 400px;
+      transform-origin: top center;
+      transition: filter 0.25s ease, box-shadow 0.25s ease;
+      box-shadow: 0 -10px 30px rgba(10, 20, 28, 0.06), 0 24px 60px rgba(10, 20, 28, 0.08);
+      will-change: transform, filter;
+    }
+    .stack-card.theme-white { background: #ffffff; color: var(--ink); }
+    .stack-card.theme-paper { background: var(--paper); color: var(--ink); }
+    .stack-card.theme-ocean { background: var(--ocean); color: #ffffff; border-color: rgba(255,255,255,0.12); }
+    .stack-card-copy { padding: 48px 44px; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
+    .stack-num { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; color: var(--water); }
+    .stack-card.theme-ocean .stack-num { color: #7dd3fc; }
+    .stack-card h3 { font-size: clamp(28px, 3vw, 40px); line-height: 1.06; font-weight: 400; margin: 10px 0 14px; }
+    .stack-card p { font-size: 15px; line-height: 1.65; color: var(--ink-2); max-width: 440px; }
+    .stack-card.theme-ocean p { color: rgba(255,255,255,0.74); }
+    .stack-media { position: relative; min-height: 320px; background: #0c2636; overflow: hidden; }
+    .stack-media img, .stack-media video, .stack-media iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
+    .stack-media-empty { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,0.5); font-size: 13px; }
+    @media (max-width: 900px) {
+      .stack-card { grid-template-columns: 1fr; top: calc(74px + var(--idx, 0) * 10px); min-height: 0; }
+      .stack-card-copy { padding: 28px 24px; }
+      .stack-media { min-height: 220px; }
+    }
     .pdp-info { position: sticky; top: 92px; }
     .pdp-info h1 { font-size: clamp(34px, 3.6vw, 48px); line-height: 1.02; margin-bottom: 10px; }
     .pdp-sub { font-size: 15.5px; color: var(--ink-2); margin-bottom: 18px; }
@@ -108,15 +146,53 @@
     </div>
   </footer>
 
+  <!-- Product Review Submission Modal -->
+  <div class="overlay" id="pdp-overlay" onclick="closePdpReview()"></div>
+  <div class="modal" id="pdp-review-modal" style="width:min(520px,94vw)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div>
+        <h3 style="font-size:20px;font-weight:600">Write a review</h3>
+        <p style="font-size:12.5px;color:var(--ink-3);margin-top:2px">Add your order number &amp; email for a Verified Purchase badge.</p>
+      </div>
+      <button class="icon-btn" onclick="closePdpReview()">×</button>
+    </div>
+    <form onsubmit="submitPdpReview(event)">
+      <div class="field-row">
+        <div class="field"><label>Your name</label><input id="prv-name" required maxlength="80" /></div>
+        <div class="field"><label>City (optional)</label><input id="prv-city" maxlength="60" /></div>
+      </div>
+      <div class="field"><label>Rating</label><select id="prv-rating"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Average</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></div>
+      <div class="field"><label>Short headline (optional)</label><input id="prv-title" maxlength="120" /></div>
+      <div class="field"><label>Your review</label><textarea id="prv-body" rows="4" required minlength="10" maxlength="1200"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Order number (optional)</label><input id="prv-order" placeholder="AQC-WEB-2026-XXXX" /></div>
+        <div class="field"><label>Order email (private)</label><input id="prv-email" type="email" placeholder="you@example.com" /></div>
+      </div>
+      <div id="prv-result"></div>
+      <button type="submit" class="btn btn-dark" style="width:100%;margin-top:6px">Submit review</button>
+    </form>
+  </div>
+
   <div class="toast" id="toast"></div>
   <script src="/product3d.js"></script>
   <script>
     const fmtInr = (c) => "₹" + Math.round((Number(c) || 0) / 100).toLocaleString("en-IN");
+    const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const slug = location.pathname.split("/products/")[1]?.split("/")[0] || "";
     let qty = 1;
     let selectedFinish = "";
     let currentProduct = null;
+    let currentExtra = {};
     let viewer = null;
+
+    function toEmbed(raw) {
+      const url = String(raw || "").trim();
+      const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+      if (yt) return `https://www.youtube.com/embed/${yt[1]}?autoplay=1&mute=1&loop=1&playlist=${yt[1]}&playsinline=1&rel=0`;
+      const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+      if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1&muted=1&loop=1`;
+      return "";
+    }
 
     function updateBagCount() {
       const cart = JSON.parse(localStorage.getItem("aqc_store_cart") || "[]");
@@ -144,14 +220,22 @@
     function setMode(mode) {
       const img = document.getElementById("pdp-img");
       const cv = document.getElementById("pdp-canvas");
+      const vid = document.getElementById("pdp-video-wrap");
       const hint = document.getElementById("pdp-3d-hint");
-      document.getElementById("mode-3d").classList.toggle("active", mode === "3d");
-      document.getElementById("mode-photo").classList.toggle("active", mode === "photo");
-      img.style.display = mode === "photo" ? "block" : "none";
-      cv.style.display = mode === "3d" ? "block" : "none";
-      hint.style.display = mode === "3d" ? "inline-block" : "none";
-      if (mode === "3d" && !viewer) {
+      document.getElementById("mode-3d")?.classList.toggle("active", mode === "3d");
+      document.getElementById("mode-photo")?.classList.toggle("active", mode === "photo");
+      document.getElementById("mode-video")?.classList.toggle("active", mode === "video");
+      if (img) img.style.display = mode === "photo" ? "block" : "none";
+      if (cv) cv.style.display = mode === "3d" ? "block" : "none";
+      if (vid) vid.style.display = mode === "video" ? "block" : "none";
+      if (hint) hint.style.display = mode === "3d" ? "inline-block" : "none";
+      if (mode === "3d" && !viewer && cv && currentProduct) {
         viewer = window.createAqua3DViewer(cv, { edition: currentProduct.slug, finish: selectedFinish });
+      }
+      const videoEl = vid?.querySelector("video");
+      if (videoEl) {
+        if (mode === "video") videoEl.play?.().catch(() => {});
+        else videoEl.pause?.();
       }
     }
 
@@ -188,6 +272,173 @@
         inBox: ["Two Brushed Protective Tank Caps", "Optical Glass Sampling Vessel", "Lint-Free Microfiber Cloth", "Annual Care Checklist"],
       },
     };
+
+    function defaultStackFor(p, extra) {
+      return [
+        {
+          eyebrow: "01 · Effortless Mornings",
+          title: "Always full before your day begins.",
+          body: p.description || "AquaControl quietly keeps your overhead tank balanced so every tap has steady water without manual switches or rooftop checks.",
+          imageUrl: p.image_url || "/images/product-home.jpg",
+          theme: "paper",
+        },
+        {
+          eyebrow: "02 · Architectural Craft",
+          title: "Designed to live calmly in your home.",
+          body: "Sealed weather-resistant enclosures, crisp minimal geometry, and refined finishes made to blend naturally with modern interiors and rooftop terraces.",
+          imageUrl: "/images/lifestyle-morning.jpg",
+          theme: "white",
+        },
+        {
+          eyebrow: "03 · Quiet Protection",
+          title: "Zero overflow. Protected pump.",
+          body: "Clean shutoff stops rooftop spills and wasted water the moment your tank is full, while dry-run safeguard protects your pump when source water runs low.",
+          imageUrl: "/images/hero-home.jpg",
+          theme: "ocean",
+        },
+        {
+          eyebrow: "04 · Ownership Care",
+          title: `${p.warranty_text || "3-Year Warranty"} & direct support.`,
+          body: `Tailored for ${extra.fit.toLowerCase()}. Shipped with insured doorstep delivery across India and backed by our Bengaluru care team.`,
+          imageUrl: "/images/product-care.jpg",
+          theme: "paper",
+          buttonLabel: "Ask our team",
+          buttonHref: "/#concierge",
+        },
+      ];
+    }
+
+    function renderStickyStack(p, pdpExtra, baseExtra) {
+      const mount = document.getElementById("pdp-sticky-stack");
+      if (!mount) return;
+      const cards = Array.isArray(pdpExtra?.stickyStack) && pdpExtra.stickyStack.length
+        ? pdpExtra.stickyStack
+        : defaultStackFor(p, baseExtra);
+      if (pdpExtra?.showStickyStack === false) { mount.innerHTML = ""; return; }
+
+      mount.innerHTML = `
+        <div class="stack-head">
+          <div class="kicker">Closer Look</div>
+          <h2 class="h2" style="font-size:clamp(30px,3.6vw,44px)">${esc(pdpExtra?.stackHeading || `Inside ${p.name}`)}</h2>
+        </div>
+        <div class="stack-list" id="pdp-stack-list">
+          ${cards.map((c, idx) => {
+            const theme = ["white", "paper", "ocean"].includes(c.theme) ? c.theme : "paper";
+            const vUrl = (c.videoUrl || "").trim();
+            const embed = vUrl ? toEmbed(vUrl) : "";
+            const mediaHtml = vUrl
+              ? (embed
+                  ? `<iframe src="${esc(embed)}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`
+                  : `<video src="${esc(vUrl)}" poster="${esc(c.imageUrl || p.image_url)}" autoplay muted loop playsinline></video>`)
+              : c.imageUrl
+              ? `<img src="${esc(c.imageUrl)}" alt="${esc(c.title || p.name)}" loading="lazy" />`
+              : `<div class="stack-media-empty">Add image or video in Theme Editor</div>`;
+            const btn = c.buttonLabel
+              ? `<a href="${esc(c.buttonHref || "#")}" class="btn ${theme === "ocean" ? "btn-light" : "btn-dark"} btn-sm" style="align-self:flex-start">${esc(c.buttonLabel)}</a>`
+              : "";
+            return `<article class="stack-card theme-${theme}" style="--idx:${idx}">
+              <div class="stack-card-copy">
+                <div>
+                  <div class="stack-num">${esc(c.eyebrow || `0${idx + 1} · Detail`)}</div>
+                  <h3 class="serif">${esc(c.title || "")}</h3>
+                  <p>${esc(c.body || "")}</p>
+                </div>
+                ${btn}
+              </div>
+              <div class="stack-media">${mediaHtml}</div>
+            </article>`;
+          }).join("")}
+        </div>`;
+
+      initStickyStackMotion();
+    }
+
+    function initStickyStackMotion() {
+      const cards = Array.from(document.querySelectorAll("#pdp-stack-list .stack-card"));
+      if (!cards.length) return;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reduce) return;
+      let ticking = false;
+      const update = () => {
+        ticking = false;
+        cards.forEach((card, i) => {
+          const next = cards[i + 1];
+          if (!next) {
+            card.style.transform = "scale(1)";
+            card.style.filter = "brightness(1)";
+            return;
+          }
+          const cRect = card.getBoundingClientRect();
+          const nRect = next.getBoundingClientRect();
+          const overlap = Math.max(0, Math.min(1, (cRect.bottom - nRect.top) / Math.max(1, cRect.height)));
+          const scale = 1 - overlap * 0.055;
+          const bright = 1 - overlap * 0.14;
+          card.style.transform = `scale(${scale.toFixed(4)})`;
+          card.style.filter = `brightness(${bright.toFixed(3)})`;
+        });
+      };
+      window.addEventListener("scroll", () => {
+        if (!ticking) { ticking = true; requestAnimationFrame(update); }
+      }, { passive: true });
+      update();
+    }
+
+    function renderSpecsTable(p, pdpExtra, baseExtra) {
+      const box = document.getElementById("pdp-specs-table");
+      if (!box) return;
+      const rows = Array.isArray(pdpExtra?.specs) && pdpExtra.specs.length
+        ? pdpExtra.specs
+        : [
+            { label: "Ideal fit", value: baseExtra.fit },
+            { label: "Placement", value: baseExtra.placement },
+            { label: "Build", value: baseExtra.weather },
+            { label: "Warranty", value: p.warranty_text || "3-Year Warranty" },
+            { label: "Availability", value: p.stock_qty > 0 ? `In stock (${p.stock_qty})` : "Out of stock" },
+          ];
+      box.innerHTML = rows.map((r) => `<div class="meta-row"><span>${esc(r.label)}</span><strong>${esc(r.value)}</strong></div>`).join("");
+    }
+
+    function renderAccordions(p, pdpExtra, baseExtra) {
+      const box = document.getElementById("pdp-accordions");
+      if (!box) return;
+      const inBox = Array.isArray(pdpExtra?.inBox) && pdpExtra.inBox.length ? pdpExtra.inBox : baseExtra.inBox;
+      const customAcc = Array.isArray(pdpExtra?.accordions) && pdpExtra.accordions.length ? pdpExtra.accordions : [];
+      box.innerHTML = `
+        <details open>
+          <summary>Key highlights</summary>
+          <ul id="pdp-highlights">${(p.highlights || []).map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+        </details>
+        <details>
+          <summary>What's in the box</summary>
+          <ul>${inBox.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+        </details>
+        ${customAcc.map((a) => `<details><summary>${esc(a.title)}</summary><p>${esc(a.body)}</p></details>`).join("")}
+        <details>
+          <summary>Delivery &amp; scheduling</summary>
+          <p>Complimentary insured doorstep delivery on orders over ₹10,000 across India. Pay via UPI, Credit/Debit Card, or Cash on Delivery. Dispatch tracking is updated live on our Order Tracking page.</p>
+        </details>
+        <details>
+          <summary>Warranty &amp; home care</summary>
+          <p>Every edition is backed by ${esc(p.warranty_text || "comprehensive home warranty coverage")} and direct support from our Bengaluru customer care team.</p>
+        </details>`;
+    }
+
+    function renderProductVideo(p, pdpExtra) {
+      const wrap = document.getElementById("pdp-video-wrap");
+      const btn = document.getElementById("mode-video");
+      const url = String(pdpExtra?.videoUrl || "").trim();
+      if (!wrap || !btn) return;
+      if (!url) {
+        btn.style.display = "none";
+        wrap.innerHTML = "";
+        return;
+      }
+      btn.style.display = "inline-block";
+      const embed = toEmbed(url);
+      wrap.innerHTML = embed
+        ? `<iframe src="${esc(embed)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+        : `<video src="${esc(url)}" poster="${esc(p.image_url)}" controls playsinline muted loop></video>`;
+    }
 
     function renderPdpExtraSections(extra) {
       const mount = document.getElementById("pdp-custom-sections");
@@ -233,21 +484,89 @@
         .join("");
     }
 
+    function normImg(item) {
+      return typeof item === "string" ? { url: item, caption: "" } : { url: item?.url || "", caption: item?.caption || "" };
+    }
+
     function renderThumbs(p) {
       const strip = document.getElementById("pdp-thumbs");
+      const cap = document.getElementById("pdp-thumb-cap");
       if (!strip) return;
-      const imgs = [p.image_url, ...(Array.isArray(p.gallery) ? p.gallery : [])].filter(Boolean);
-      if (imgs.length <= 1) { strip.innerHTML = ""; return; }
+      const imgs = [normImg(p.image_url), ...(Array.isArray(p.gallery) ? p.gallery.map(normImg) : [])].filter((x) => x.url);
+      if (imgs.length <= 1) { strip.innerHTML = ""; if (cap) cap.textContent = ""; return; }
+      window.__pdpThumbs = imgs;
       strip.innerHTML = imgs
-        .map((url, idx) => `<button class="thumb-btn ${idx === 0 ? "active" : ""}" onclick="selectPhoto('${url}', this)"><img src="${url}" alt="${p.name}" /></button>`)
+        .map((im, idx) => `<button class="thumb-btn ${idx === 0 ? "active" : ""}" title="${esc(im.caption || p.name)}" onclick="selectPhotoIdx(${idx}, this)"><img src="${esc(im.url)}" alt="${esc(im.caption || p.name)}" /></button>`)
         .join("");
     }
 
-    function selectPhoto(url, btn) {
-      document.getElementById("pdp-img").src = url;
+    function selectPhotoIdx(idx, btn) {
+      const im = (window.__pdpThumbs || [])[idx];
+      if (!im) return;
+      document.getElementById("pdp-img").src = im.url;
+      const cap = document.getElementById("pdp-thumb-cap");
+      if (cap) cap.textContent = im.caption || "";
       document.querySelectorAll(".thumb-btn").forEach((b) => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
       setMode("photo");
+    }
+
+    async function loadPdpReviews(prodSlug) {
+      const mount = document.getElementById("pdp-reviews-mount");
+      if (!mount) return;
+      try {
+        const res = await fetch(`/api/store/reviews?product=${encodeURIComponent(prodSlug)}`);
+        const d = await res.json();
+        const list = d.reviews || [];
+        if (!list.length) {
+          mount.innerHTML = `<div class="reviews-empty"><h3>No reviews for this edition yet</h3><p>Only genuine customer reviews are published here. Own this edition? Share your honest feedback.</p><button class="btn btn-outline btn-sm" onclick="openPdpReview()">Write the first review</button></div>`;
+          return;
+        }
+        mount.innerHTML = `<div class="reviews-grid">${list.map((r) => {
+          const n = Math.max(1, Math.min(5, Number(r.rating || 5)));
+          return `<article class="review-card">
+            <div><div class="review-stars">${"★".repeat(n)}${"☆".repeat(5 - n)}</div>${r.title ? `<div class="review-title">${esc(r.title)}</div>` : ""}<p class="review-body">“${esc(r.body)}”</p></div>
+            <div class="review-meta"><div class="review-author"><strong>${esc(r.author_name)}</strong><span>${[r.author_city, String(r.created_at || "").slice(0, 10)].filter(Boolean).map(esc).join(" · ")}</span></div>${Number(r.is_verified) === 1 ? `<span class="verified-badge">✓ Verified Purchase</span>` : ""}</div>
+          </article>`;
+        }).join("")}</div>`;
+      } catch {}
+    }
+
+    function openPdpReview() {
+      document.getElementById("prv-result").innerHTML = "";
+      document.getElementById("pdp-overlay").classList.add("open");
+      document.getElementById("pdp-review-modal").classList.add("open");
+    }
+    function closePdpReview() {
+      document.getElementById("pdp-overlay").classList.remove("open");
+      document.getElementById("pdp-review-modal").classList.remove("open");
+    }
+    async function submitPdpReview(e) {
+      e.preventDefault();
+      const out = document.getElementById("prv-result");
+      out.innerHTML = "";
+      try {
+        const res = await fetch("/api/store/reviews", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productSlug: currentProduct?.slug || slug,
+            authorName: document.getElementById("prv-name").value.trim(),
+            authorCity: document.getElementById("prv-city").value.trim(),
+            rating: Number(document.getElementById("prv-rating").value),
+            title: document.getElementById("prv-title").value.trim(),
+            body: document.getElementById("prv-body").value.trim(),
+            orderNumber: document.getElementById("prv-order").value.trim(),
+            authorEmail: document.getElementById("prv-email").value.trim(),
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || "Failed to submit");
+        e.target.reset();
+        out.innerHTML = `<div class="status-box status-ok">${esc(d.message)}</div>`;
+      } catch (err) {
+        out.innerHTML = `<div class="status-box status-err">${esc(err.message)}</div>`;
+      }
     }
 
     function renderCustomLinks(links) {
@@ -285,13 +604,16 @@
             <div class="viewer-box">
               <img id="pdp-img" src="${p.image_url}" alt="${p.name}" style="display:none" />
               <canvas id="pdp-canvas"></canvas>
+              <div id="pdp-video-wrap" style="display:none;width:100%;height:100%;background:#061824"></div>
               <div class="viewer-toggle">
                 <button id="mode-3d" class="active" onclick="setMode('3d')">3D View</button>
                 <button id="mode-photo" onclick="setMode('photo')">Studio Photo</button>
+                <button id="mode-video" style="display:none" onclick="setMode('video')">Video</button>
               </div>
               <span class="viewer-hint" id="pdp-3d-hint">Drag 360° to inspect</span>
             </div>
             <div class="thumb-strip" id="pdp-thumbs"></div>
+            <div class="thumb-caption" id="pdp-thumb-cap"></div>
           </div>
           <div class="pdp-info">
             <div class="kicker">${p.category}</div>
@@ -322,36 +644,26 @@
             <button class="btn btn-outline" style="width:100%" ${p.stock_qty <= 0 ? "disabled" : ""} onclick="addCurrent(true)">Buy it now</button>
             <div class="custom-links" id="pdp-custom-links"></div>
 
-            <div class="meta-table">
-              <div class="meta-row"><span>Ideal fit</span><strong>${extra.fit}</strong></div>
-              <div class="meta-row"><span>Placement</span><strong>${extra.placement}</strong></div>
-              <div class="meta-row"><span>Build</span><strong>${extra.weather}</strong></div>
-              <div class="meta-row"><span>Warranty</span><strong>${p.warranty_text || "3-Year Warranty"}</strong></div>
-              <div class="meta-row"><span>Availability</span><strong style="color:${p.stock_qty > 0 ? "var(--ok)" : "var(--err)"}">${p.stock_qty > 0 ? `In stock (${p.stock_qty})` : "Out of stock"}</strong></div>
-            </div>
+            <div class="meta-table" id="pdp-specs-table"></div>
           </div>
         </div>
 
-        <div class="accordions">
-          <details open>
-            <summary>Key highlights</summary>
-            <ul id="pdp-highlights">${(p.highlights || []).map((h) => `<li>${h}</li>`).join("")}</ul>
-          </details>
-          <details>
-            <summary>What's in the box</summary>
-            <ul>${extra.inBox.map((b) => `<li>${b}</li>`).join("")}</ul>
-          </details>
-          <details>
-            <summary>Delivery &amp; scheduling</summary>
-            <p>Complimentary insured doorstep delivery on orders over ₹10,000 across India. Pay via UPI, Credit/Debit Card, or Cash on Delivery. Dispatch tracking is updated live on our Order Tracking page.</p>
-          </details>
-          <details>
-            <summary>Warranty &amp; home care</summary>
-            <p>Every edition is backed by ${p.warranty_text || "comprehensive home warranty coverage"} and direct support from our Bengaluru customer care team.</p>
-          </details>
-        </div>
+        <section class="stack-section" id="pdp-sticky-stack"></section>
+
+        <div class="accordions" id="pdp-accordions"></div>
 
         <div id="pdp-custom-sections" style="margin-top:40px"></div>
+
+        <section class="reviews-section" style="margin-top:72px;padding:64px 0 0;background:transparent">
+          <div class="reviews-head" style="margin-bottom:28px">
+            <div>
+              <div class="kicker">Customer Feedback</div>
+              <h2 class="h2" style="font-size:32px">Verified Reviews</h2>
+            </div>
+            <button class="btn btn-dark btn-sm" onclick="openPdpReview()">Write a review</button>
+          </div>
+          <div id="pdp-reviews-mount"><div class="reviews-empty">Loading reviews…</div></div>
+        </section>
 
         <div class="related">
           <div class="kicker">Explore More</div>
@@ -378,24 +690,33 @@
         finish: selectedFinish,
       });
       renderThumbs(p);
+      renderSpecsTable(p, {}, extra);
+      renderAccordions(p, {}, extra);
+      renderStickyStack(p, {}, extra);
+      loadPdpReviews(p.slug);
 
-      // Apply saved global Product Page layout + per-product links & custom sections
+      // Apply saved global Product Page layout + per-product media, specs, sticky stack, links & custom sections
       try {
         const bs = await (await fetch("/api/store/bootstrap")).json();
         const s = bs.settings || {};
+        const extraRaw = s[`pdp_extra_${p.slug}`];
+        if (extraRaw) {
+          currentExtra = JSON.parse(extraRaw);
+          renderProductVideo(p, currentExtra);
+          renderSpecsTable(p, currentExtra, extra);
+          renderAccordions(p, currentExtra, extra);
+          renderStickyStack(p, currentExtra, extra);
+          renderCustomLinks(currentExtra.links || []);
+          renderPdpExtraSections(currentExtra);
+        }
         if (s.pdp_default_view === "photo") setMode("photo");
+        else if (s.pdp_default_view === "video" && currentExtra.videoUrl) setMode("video");
         const specs = document.querySelector(".meta-table");
         if (specs && s.pdp_show_specs === "0") specs.style.display = "none";
         const acc = document.querySelector(".accordions");
         if (acc && s.pdp_show_accordions === "0") acc.style.display = "none";
         const rel = document.querySelector(".related");
         if (rel && s.pdp_show_related === "0") rel.style.display = "none";
-        const extraRaw = s[`pdp_extra_${p.slug}`];
-        if (extraRaw) {
-          const pdpExtra = JSON.parse(extraRaw);
-          renderCustomLinks(pdpExtra.links || []);
-          renderPdpExtraSections(pdpExtra);
-        }
       } catch {}
     }
 
@@ -406,6 +727,7 @@
       const s = ev.data.settings || {};
       if (p) {
         currentProduct = p;
+        const baseExtra = EDITION_SPECS[p.slug] || EDITION_SPECS["aquacontrol-home"];
         const set = (sel, txt) => { const el = document.querySelector(sel); if (el && txt !== undefined) el.textContent = txt; };
         set(".pdp-info h1", p.name);
         set(".pdp-sub", p.subtitle);
@@ -414,22 +736,24 @@
         const img = document.getElementById("pdp-img");
         if (img && p.image_url) img.src = p.image_url;
         renderThumbs(p);
-        const hl = document.getElementById("pdp-highlights");
-        if (hl && Array.isArray(p.highlights)) hl.innerHTML = p.highlights.map((h) => `<li>${h}</li>`).join("");
         const fp = document.querySelector(".finish-pills");
         if (fp && Array.isArray(p.finishes)) {
           fp.innerHTML = p.finishes.map((f) => `<button class="pill ${f === selectedFinish ? "active" : ""}" onclick="pickFinish('${f}', this)">${f}</button>`).join("");
         }
         const extraRaw = s[`pdp_extra_${p.slug}`];
+        let pdpExtra = {};
         if (extraRaw) {
-          try {
-            const pdpExtra = JSON.parse(extraRaw);
-            renderCustomLinks(pdpExtra.links || []);
-            renderPdpExtraSections(pdpExtra);
-          } catch {}
+          try { pdpExtra = JSON.parse(extraRaw); } catch {}
         }
+        currentExtra = pdpExtra;
+        renderProductVideo(p, pdpExtra);
+        renderSpecsTable(p, pdpExtra, baseExtra);
+        renderAccordions(p, pdpExtra, baseExtra);
+        renderStickyStack(p, pdpExtra, baseExtra);
+        renderCustomLinks(pdpExtra.links || []);
+        renderPdpExtraSections(pdpExtra);
       }
-      if (s.pdp_default_view === "photo" || s.pdp_default_view === "3d") setMode(s.pdp_default_view);
+      if (s.pdp_default_view === "photo" || s.pdp_default_view === "3d" || s.pdp_default_view === "video") setMode(s.pdp_default_view);
       const specs = document.querySelector(".meta-table");
       if (specs) specs.style.display = s.pdp_show_specs === "0" ? "none" : "";
       const acc = document.querySelector(".accordions");

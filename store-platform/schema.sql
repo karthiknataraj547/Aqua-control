@@ -150,3 +150,20 @@ CREATE TABLE IF NOT EXISTS store_audit_logs (
   details TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Genuine Customer Reviews (moderated; auto-verified when order_number + email match)
+CREATE TABLE IF NOT EXISTS reviews (
+  id TEXT PRIMARY KEY,
+  product_slug TEXT,
+  author_name TEXT NOT NULL,
+  author_city TEXT,
+  author_email TEXT,
+  order_number TEXT,
+  rating INTEGER NOT NULL DEFAULT 5,
+  title TEXT,
+  body TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'website',
+  is_verified INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending', -- pending | approved | rejected
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
